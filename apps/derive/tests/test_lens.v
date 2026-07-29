@@ -1,4 +1,4 @@
-From elpi.apps Require Import test_derive_corelib derive.lens.
+From elpi.apps Require Import test_derive_corelib derive derive.lens.
 
 Import test_derive_corelib.Coverage.
 
@@ -58,3 +58,17 @@ Proof.
   rewrite Hpr.
   reflexivity.
 Qed.
+
+Module LensMutual.
+  From elpi.apps Require Import derive.lens.
+
+  Import test_derive_corelib.Mutual.Tree.
+
+  Fail Elpi derive.lens tree.
+  Fail #[only(lens)] derive tree.
+
+  Inductive ra := Ra { fa : peano; fb : seq rb }
+  with rb := Rb { fc : unit; fd : seq ra }.
+
+  Fail Elpi derive.lens ra.
+End LensMutual.
