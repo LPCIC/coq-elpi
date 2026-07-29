@@ -1,4 +1,4 @@
-From elpi.apps Require Import derive.param1_congr.
+From elpi.apps Require Import derive derive.param1_congr.
 
 From elpi.apps Require Import test_derive_corelib test_param1.
 Import test_derive_corelib.Coverage.
@@ -93,6 +93,64 @@ Redirect "tmp" Check congr_is_Build_pa_record : forall A PA n p1 p2, p1 = p2 -> 
 Redirect "tmp" Check congr_is_Build_pr_record : forall A pr n p1 p2, p1 = p2 -> forall b q1 q2, q1 = q2 -> is_Build_pr_record A pr n p1 b q1= is_Build_pr_record A pr n p2 b q2.
 Redirect "tmp" Check congr_is_E1 : is_E1 = is_E1.
 
+Module MutualStandaloneFirst.
+  From elpi.apps Require Import derive.param1_congr.
 
-Fail Redirect "tmp" Check congr_is_mpeano'.
-Fail Redirect "tmp" Check congr_is_mforest.
+  Import test_derive_corelib.Mutual.Tree.
+
+  Elpi derive.param1 tree.
+  Elpi derive.param1.congr is_tree.
+
+  Redirect "tmp" Check congr_is_node : forall (x : forest) (p1 p2 : is_forest x), p1 = p2 -> is_node x p1 = is_node x p2.
+  Redirect "tmp" Check congr_is_empty : is_empty = is_empty.
+  Redirect "tmp" Check congr_is_cons : forall (x : tree) (p1 p2 : is_tree x), p1 = p2 -> forall (x0 : forest) (p3 p4 : is_forest x0), p3 = p4 -> is_cons x p1 x0 p3 = is_cons x p2 x0 p4.
+End MutualStandaloneFirst.
+
+Module MutualStandaloneSecond.
+  From elpi.apps Require Import derive.param1_congr.
+
+  Import test_derive_corelib.Mutual.Tree.
+
+  Elpi derive.param1 tree.
+  Elpi derive.param1.congr is_forest.
+
+  Redirect "tmp" Check congr_is_node : forall (x : forest) (p1 p2 : is_forest x), p1 = p2 -> is_node x p1 = is_node x p2.
+  Redirect "tmp" Check congr_is_empty : is_empty = is_empty.
+  Redirect "tmp" Check congr_is_cons : forall (x : tree) (p1 p2 : is_tree x), p1 = p2 -> forall (x0 : forest) (p3 p4 : is_forest x0), p3 = p4 -> is_cons x p1 x0 p3 = is_cons x p2 x0 p4.
+End MutualStandaloneSecond.
+
+Module MutualMetaFirst.
+  From elpi.apps Require Import derive.param1_congr.
+
+  Import test_derive_corelib.Mutual.Tree.
+
+  #[only(param1,param1_congr)] derive tree.
+
+  Redirect "tmp" Check congr_is_node : forall (x : forest) (p1 p2 : is_forest x), p1 = p2 -> is_node x p1 = is_node x p2.
+  Redirect "tmp" Check congr_is_empty : is_empty = is_empty.
+  Redirect "tmp" Check congr_is_cons : forall (x : tree) (p1 p2 : is_tree x), p1 = p2 -> forall (x0 : forest) (p3 p4 : is_forest x0), p3 = p4 -> is_cons x p1 x0 p3 = is_cons x p2 x0 p4.
+End MutualMetaFirst.
+
+Module MutualMetaSecond.
+  From elpi.apps Require Import derive.param1_congr.
+
+  Import test_derive_corelib.Mutual.Tree.
+
+  #[only(param1,param1_congr)] derive forest.
+
+  Redirect "tmp" Check congr_is_node : forall (x : forest) (p1 p2 : is_forest x), p1 = p2 -> is_node x p1 = is_node x p2.
+  Redirect "tmp" Check congr_is_empty : is_empty = is_empty.
+  Redirect "tmp" Check congr_is_cons : forall (x : tree) (p1 p2 : is_tree x), p1 = p2 -> forall (x0 : forest) (p3 p4 : is_forest x0), p3 = p4 -> is_cons x p1 x0 p3 = is_cons x p2 x0 p4.
+End MutualMetaSecond.
+
+Module ParametrizedMutual.
+  From elpi.apps Require Import derive.param1_congr.
+
+  Import test_derive_corelib.Mutual.ParametrizedTree.
+
+  #[only(param1,param1_congr)] derive ptree.
+
+  Redirect "tmp" Check congr_is_pnode : forall (x : Type) (p : x -> Type) (x0 : x) (p1 p2 : p x0), p1 = p2 -> forall (x1 : pforest x) (p3 p4 : is_pforest x p x1), p3 = p4 -> is_pnode x p x0 p1 x1 p3 = is_pnode x p x0 p2 x1 p4.
+  Redirect "tmp" Check congr_is_pempty : forall (x : Type) (p : x -> Type), is_pempty x p = is_pempty x p.
+  Redirect "tmp" Check congr_is_pcons : forall (x : Type) (p : x -> Type) (x0 : ptree x) (p1 p2 : is_ptree x p x0), p1 = p2 -> forall (x1 : pforest x) (p3 p4 : is_pforest x p x1), p3 = p4 -> is_pcons x p x0 p1 x1 p3 = is_pcons x p x0 p2 x1 p4.
+End ParametrizedMutual.
