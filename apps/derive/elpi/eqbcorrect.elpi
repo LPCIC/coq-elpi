@@ -30,66 +30,15 @@ has-params? (eqb.value-param _ _).
 % eg: config {{ @eqb_correct }} {{ @eqb_correct_on }} {{ @eqb_body_correct }} "eqb_correct_on__solver" correct-lemma-for
 pred config -> term, term, term, string, (pred term -> term).
 
+% The lemmas are proved by induction, the induction principle of a member of a
+% mutual block taking a motive and the branches for each member of the block.
+% A non mutual inductive is a block of one member.
 func main gref, string -> list (pred).
-main (indt I) Prefix CLs :- std.do! [
-
-  std.assert! (eqType (indt I) FI) "this inductive is not supported",
-
-  std.assert! (induction-db I Indu) "call derive.induction before",
- 
-  /* Correctness */
-
-  (config {{ @eqb_correct }} {{ @eqb_correct_on }} {{ @eqb_body_correct }} "eqb_correct_on__solver" correct-lemma-for =>
-    common FI [] Indu R),
-
-  %std.assert! (ground_term R) "ww",
-  std.assert-ok! (coq.typecheck R Ty) "derive.eqbcorrect: common/correct generates ill typed term", 
-  Name is Prefix ^ "eqb_correct",
-  coq.ensure-fresh-global-id Name FName,
-  coq.env.add-const FName R Ty @opaque! Correct,
-
-  if (has-params? FI) (
-
-    (config {{ @eqb_correct }} {{ @eqb_correct_on }} {{ @eqb_body_correct }} "eqb_correct_on__solver" correct-lemma-for =>
-      common-aux FI [] Indu Rx),
-
-    std.assert-ok! (coq.typecheck Rx Tyx) "derive.eqbcorrect: common-aux/corect generates ill typed term", 
-    Namex is Prefix ^ "eqb_correct_aux",
-    coq.ensure-fresh-global-id Namex FNamex,
-    coq.env.add-const FNamex Rx Tyx @opaque! Correctx,
-    CL_CORRECT = [correct-lemma-for (global (indt I)) (global (const Correctx))]
-
-  ) (CL_CORRECT = [correct-lemma-for (global (indt I)) (global (const Correct))]),
-
-  /* Reflexivity */
-
-  (config {{ @eqb_reflexive }} {{ @eqb_refl_on }} {{ @eqb_body_refl }} "eqb_refl_on__solver" refl-lemma-for =>
-    common FI [] Indu Rr),
-
-  std.assert-ok! (coq.typecheck Rr Tyr) "derive.eqbcorrect: common/refl generates ill typed term", 
-  Namer is Prefix ^ "eqb_refl",
-  coq.ensure-fresh-global-id Namer FNamer,
-  coq.env.add-const FNamer Rr Tyr @opaque! Refl,
-
-  if (has-params? FI) (
-
-    (config {{ @eqb_reflexive }} {{ @eqb_refl_on }} {{ @eqb_body_refl }} "eqb_refl_on__solver" refl-lemma-for =>
-      common-aux FI [] Indu Rrx),
-
-    std.assert-ok! (coq.typecheck Rrx Tyrx) "derive.eqbcorrect: common-aux/refl generates ill typed term", 
-    Namerx is Prefix ^ "eqb_refl_aux",
-    coq.ensure-fresh-global-id Namerx FNamerx,
-    coq.env.add-const FNamerx Rrx Tyrx @opaque! Reflx,
-    CL_REFL = [refl-lemma-for (global (indt I)) (global (const Reflx))]
-
-  ) (CL_REFL = [refl-lemma-for (global (indt I)) (global (const Refl))]),
-
-  /* Add the clauses in the database */
-  std.flatten [ [ eqcorrect-for (indt I) Correct Refl ] , CL_CORRECT , CL_REFL ] CLs ,
-
-  std.forall CLs (x\coq.elpi.accumulate _ "derive.eqbcorrect.db" (clause _ _ x)),
-
-].
+main (indt T) Prefix CL :- !,
+  if (coq.mutual? T) (coq.mutual.members T TS) (TS = [T]),
+  std.map TS (i\fi\ std.assert! (eqType (indt i) fi) "this inductive is not supported") FIs,
+  std.map2 TS FIs (i\fi\c\ sigma P\ derive.mutual.selected-prefix T Prefix i P, main-indt FIs i fi P c) CLS,
+  std.flatten CLS CL.
 main (const C) Prefix [Clause4, ClauseC, ClauseR] :- std.do! [
   std.assert! (eqb-for (global (const C)) (global (const C)) F) "run eqb first",
   coq.env.const C (some T) _,
@@ -111,6 +60,42 @@ main (const C) Prefix [Clause4, ClauseC, ClauseR] :- std.do! [
   coq.elpi.accumulate _ "derive.eqbcorrect.db" (clause _ _ ClauseR),
 ].
 main (indc _) _ _ :- stop "derive.eqbcorrect does not work on a constructor".
+
+% the lemmas for the member I of the block FIs; when the inductive has
+% parameters, the _aux variants (with no hypothesis on the parameters) are the
+% ones used to prove the lemmas of other inductives
+func main-indt list eqb.eqType, inductive, eqb.eqType, string -> list (pred).
+main-indt FIs I FI Prefix CLs :- std.do! [
+  std.assert! (induction-db I Indu) "call derive.induction before",
+
+  /* Correctness */
+  CorrectCfg = config {{ @eqb_correct }} {{ @eqb_correct_on }} {{ @eqb_body_correct }} "eqb_correct_on__solver" correct-lemma-for,
+  add-lemma CorrectCfg common FIs FI Indu {calc (Prefix ^ "eqb_correct")} Correct,
+  if (has-params? FI)
+     (add-lemma CorrectCfg common-aux FIs FI Indu {calc (Prefix ^ "eqb_correct_aux")} Correctx)
+     (Correctx = Correct),
+
+  /* Reflexivity */
+  ReflCfg = config {{ @eqb_reflexive }} {{ @eqb_refl_on }} {{ @eqb_body_refl }} "eqb_refl_on__solver" refl-lemma-for,
+  add-lemma ReflCfg common FIs FI Indu {calc (Prefix ^ "eqb_refl")} Refl,
+  if (has-params? FI)
+     (add-lemma ReflCfg common-aux FIs FI Indu {calc (Prefix ^ "eqb_refl_aux")} Reflx)
+     (Reflx = Refl),
+
+  /* Add the clauses in the database */
+  CLs = [eqcorrect-for (indt I) Correct Refl,
+         correct-lemma-for (global (indt I)) (global (const Correctx)),
+         refl-lemma-for (global (indt I)) (global (const Reflx))],
+  std.forall CLs (x\coq.elpi.accumulate _ "derive.eqbcorrect.db" (clause _ _ x)),
+].
+
+func add-lemma (pred), (func eqb.eqType, list term, term, list eqb.eqType -> term), list eqb.eqType, eqb.eqType, term, string -> constant.
+add-lemma Config Common FIs FI Indu Name C :- std.do! [
+  (Config ==> Common FI [] Indu FIs R),
+  std.assert-ok! (coq.typecheck R Ty) {calc ("derive.eqbcorrect: " ^ Name ^ " is ill typed")},
+  coq.ensure-fresh-global-id Name FName,
+  coq.env.add-const FName R Ty @opaque! C,
+].
 
 %---------------------------------------------------------------------------
 
@@ -156,104 +141,117 @@ pred fields-t -> term, term, term, term.
 
 %---------------------------------------------------------------------------
 :index (1)
-func common eqb.eqType, list term, term -> term.
-common (eqb.type-param F) Params Ind O :- std.do! [
+func common eqb.eqType, list term, term, list eqb.eqType -> term.
+common (eqb.type-param F) Params Ind FIs O :- std.do! [
   config Pred Pred_on _Pred_body _Solver Db,
   O = {{ fun (a : lp:Type) (eqA : a -> a -> bool) (eqAc : lp:Pred a eqA) => lp:(R a eqA eqAc) }},
   Type = sort (typ {coq.univ.new}),
   @pi-trm `a` Type aa\a\
   @pi-decl `eqA` {{ lp:a -> lp:a -> bool }} eqA\
   @pi-decl `eqAc` {{ lp:Pred lp:a lp:eqA }} eqAc\
-  param1-inhab-db {{ lp:Pred_on lp:a lp:eqA }} eqAc =>
-  eqb-for a a eqA =>
-  reali a {{ lp:Pred_on lp:a lp:eqA }} =>
-  prove Db a {{ fun (x: lp:a) (Hx : lp:Pred_on lp:a lp:eqA x) => Hx }} =>
+  param1-inhab-db {{ lp:Pred_on lp:a lp:eqA }} eqAc ==>
+  eqb-for a a eqA ==>
+  reali a {{ lp:Pred_on lp:a lp:eqA }} ==>
+  prove Db a {{ fun (x: lp:a) (Hx : lp:Pred_on lp:a lp:eqA x) => Hx }} ==>
     common (F aa) [a|Params]
       {coq.mk-app Ind [a, {{ lp:Pred_on lp:a lp:eqA }} ] }
+      {std.map FIs (apply-type-param aa)}
       (R a eqA eqAc)
 ].
 
-common (eqb.value-param TY F) Params Ind O :- std.do! [
+common (eqb.value-param TY F) Params Ind FIs O :- std.do! [
   feqb.trm->term TY T,
   O = {{ fun (a : lp:T) => lp:(R a) }},
   mk-reali T TR,
   std.assert! (param1-inhab-db TR Is_full) "not trivially inhabited",
   @pi-trm `a` T aa\a\
-    reali a {{ lp:Is_full lp:a }} =>
+    reali a {{ lp:Is_full lp:a }} ==>
     common (F aa) [a|Params]
       {{ lp:Ind lp:a (lp:Is_full lp:a) }}
+      {std.map FIs (apply-value-param aa)}
       (R a)
 ].
 
-common (eqb.inductive I Ks) ParamsRev Ind O :- std.do! [
-  config _Pred Pred_on Pred_body _Solver Db,
+common (eqb.inductive I _) ParamsRev Ind FIs O :- std.do! [
   std.rev ParamsRev Params,
   coq.mk-app (global (indt I)) Params Ty,
-
-  mk-eqb-for Ty Cmp,
-  tag-for I TagC,
-  fields-for I Fields_tC FieldsC ConstructC ConstructPC,
-  coq.mk-app (global (const TagC)) Params Tag,
-  coq.mk-app (global (const Fields_tC)) Params Fields_t,
-  coq.mk-app (global (const FieldsC)) Params Fields,
-  coq.mk-app (global (const ConstructC)) Params Construct,
-  coq.mk-app (global (const ConstructPC)) Params ConstructP,
-  eqb-fields Ty Ty EqbFields,
-  Common = ({{ lp:Pred_body lp:Ty lp:Tag lp:Fields_t lp:Fields lp:Construct lp:ConstructP lp:EqbFields }} : term),
-  std.assert-ok! (coq.typecheck Common CommonTy) "WTF",
-
   mk-reali (global (indt I)) IR, % param1-db, really
   coq.safe-dest-app Ind _ RealiArgs,
   coq.mk-app IR RealiArgs TyR,
   std.assert! (param1-inhab-db TyR Is_full) "not trivially inhabited",
-  mk-eqb-for Ty Cmp,
-  (@pi-decl `x` Ty x\
-   @pi-def `common` CommonTy Common c\ common-body c => fields-t Tag Fields_t Fields Construct =>
-    prove Db Ty {{ fun (i : lp:Ty) (Hi : lp:Pred_on lp:Ty lp:Cmp i) => Hi }} => 
-    reali Ty {{ lp:Pred_on lp:Ty lp:Cmp }} => 
-    pi i\ (feqb.trm->term i Ty :- !) =>
-    std.do! [
-      std.map (Ks i) (branch Params) (LS c),
-      std.append (LS c) [x, app[Is_full,x]] (Args x c),
-      R x c = (app [Ind, {{ lp:Pred_on lp:Ty lp:Cmp }} | Args x c] : term),
-    ]),
-  O = {{ fun (x :lp:Ty) (common : lp:CommonTy := lp:Common) => lp:(R x common) }},
+  O = {{ fun (x : lp:Ty) => lp:(R x) }},
+  (@pi-decl `x` Ty x\ apply-induction Params Ind FIs [x, app[Is_full,x]] (R x)),
 ].
 
 %---------------------------------------------------------------------------
 
 :index (1)
-func common-aux eqb.eqType, list term, term -> term.
-common-aux (eqb.type-param F) Params Ind O :- std.do! [
+func common-aux eqb.eqType, list term, term, list eqb.eqType -> term.
+common-aux (eqb.type-param F) Params Ind FIs O :- std.do! [
   config _Pred Pred_on _Pred_body _Solver Db,
   O = {{ fun (a : lp:Type) (eqA : a -> a -> bool) => lp:(R a eqA) }},
   Type = sort (typ {coq.univ.new}),
   @pi-trm `a` Type aa\a\
   @pi-decl `eqA` {{ lp:a -> lp:a -> bool }} eqA\
-  eqb-for a a eqA =>
-  reali a {{ lp:Pred_on lp:a lp:eqA }} =>
-  prove Db a {{ fun (x: lp:a) (Hx : lp:Pred_on lp:a lp:eqA x) => Hx }} =>
+  eqb-for a a eqA ==>
+  reali a {{ lp:Pred_on lp:a lp:eqA }} ==>
+  prove Db a {{ fun (x: lp:a) (Hx : lp:Pred_on lp:a lp:eqA x) => Hx }} ==>
     common-aux (F aa) [a|Params]
       {coq.mk-app Ind [a, {{ lp:Pred_on lp:a lp:eqA }} ] }
+      {std.map FIs (apply-type-param aa)}
       (R a eqA)
 ].
 
-common-aux (eqb.value-param TY F) Params Ind O :- std.do! [
+common-aux (eqb.value-param TY F) Params Ind FIs O :- std.do! [
   feqb.trm->term TY T,
   O = {{ fun (a : lp:T) (pa : lp:TR a) => lp:(R a pa) }},
   mk-reali T TR,
   @pi-trm `a` T aa\a\
   @pi-decl `pa` {{ lp:TR lp:a }} pa\
-      reali a pa =>
+      reali a pa ==>
       common-aux (F aa) [a|Params]
-        {{ lp:Ind lp:a lp:pa }} (R a pa)
+        {{ lp:Ind lp:a lp:pa }}
+        {std.map FIs (apply-value-param aa)}
+        (R a pa)
 ].
 
-common-aux (eqb.inductive I Ks) ParamsRev Ind O :- std.do! [
-  config _Pred Pred_on Pred_body _Solver Db,
+common-aux (eqb.inductive _ _) ParamsRev Ind FIs O :-
   std.rev ParamsRev Params,
+  apply-induction Params Ind FIs [] O.
+
+%---------------------------------------------------------------------------
+
+func apply-type-param eqb.trm, eqb.eqType -> eqb.eqType.
+apply-type-param A (eqb.type-param F) (F A) :- !.
+apply-type-param _ _ _ :- coq.error "derive.eqbcorrect: mutual parameter mismatch".
+
+func apply-value-param eqb.trm, eqb.eqType -> eqb.eqType.
+apply-value-param A (eqb.value-param _ F) (F A) :- !.
+apply-value-param _ _ _ :- coq.error "derive.eqbcorrect: mutual parameter mismatch".
+
+% Ind applied to the motive and the branches of each member of the block, then
+% to Args. Each member is related to its motive, and has its own common lemma.
+func apply-induction list term, term, list eqb.eqType, list term -> term.
+apply-induction Params Ind FIs Args R :- std.do! [
+  config _Pred Pred_on _Pred_body _Solver Db,
+  motives Db Pred_on Params FIs Motives Clauses,
+  Clauses ==> build-branches Params FIs
+    (bs\r\ coq.mk-app Ind {std.append Motives {std.append bs Args}} r) R,
+].
+
+func motives (pred term -> term), term, list term, list eqb.eqType -> list term, list (pred).
+motives _ _ _ [] [] [].
+motives Db Pred_on Params [eqb.inductive J _|FIs] [M|Ms]
+    [reali TyJ M, prove Db TyJ {{ fun (i : lp:TyJ) (Hi : lp:M i) => Hi }}|Cs] :-
+  coq.mk-app (global (indt J)) Params TyJ,
+  mk-eqb-for TyJ CmpJ,
+  M = {{ lp:Pred_on lp:TyJ lp:CmpJ }},
+  motives Db Pred_on Params FIs Ms Cs.
+func build-branches list term, list eqb.eqType, (func (list term) -> term) -> term.
+build-branches _ [] K R :- K [] R.
+build-branches Params [eqb.inductive I Ks|Rest] K R :- std.do! [
+  config _Pred _Pred_on Pred_body _Solver _Db,
   coq.mk-app (global (indt I)) Params Ty,
-  mk-eqb-for Ty Cmp,
   tag-for I TagC,
   fields-for I Fields_tC FieldsC ConstructC ConstructPC,
   coq.mk-app (global (const TagC)) Params Tag,
@@ -264,12 +262,13 @@ common-aux (eqb.inductive I Ks) ParamsRev Ind O :- std.do! [
   eqb-fields Ty Ty EqbFields,
   Common = ({{ lp:Pred_body lp:Ty lp:Tag lp:Fields_t lp:Fields lp:Construct lp:ConstructP lp:EqbFields }} : term),
   std.assert-ok! (coq.typecheck Common CommonTy) "WTF",
-  prove Db Ty {{ fun (i : lp:Ty) (Hi : lp:Pred_on lp:Ty lp:Cmp i) => Hi }} => 
-  reali Ty {{ lp:Pred_on lp:Ty lp:Cmp }} => 
-  (pi i\ (feqb.trm->term i Ty :- !) =>
-  @pi-def `common` CommonTy Common c\ common-body c => fields-t Tag Fields_t Fields Construct =>
-    std.map (Ks i) (branch Params) (LS c)),
-  O = (let `common` CommonTy Common c\ app [Ind, {{ lp:Pred_on lp:Ty lp:Cmp }} | LS c]),
+  @pi-def `common` CommonTy Common c\ std.do! [
+    (common-body c ==> fields-t Tag Fields_t Fields Construct ==>
+      pi i\ feqb.trm->term i Ty =!=>
+        std.map (Ks i) (branch Params) (Branches c)),
+    build-branches Params Rest (more\r\ K {std.append (Branches c) more} r) (Body c)
+  ],
+  R = (let `common` CommonTy Common c\ Body c)
 ].
 
 %---------------------------------------------------------------------------
