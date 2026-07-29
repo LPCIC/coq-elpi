@@ -126,13 +126,20 @@ main-constructor Lno Prefix K Kt Clause :- do! [
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-func main inductive, string -> list (pred).
-main GR Prefix Clauses :- do! [
+func main1 inductive, string -> list (pred).
+main1 GR Prefix Clauses :- do! [
   coq.env.indt GR Ind Lno _ _ Kns Ktys,
   assert! (Ind = tt)   "derive.bcongr: Coinductive types are not supported",
 
   map2 Kns Ktys (main-constructor Lno Prefix) Clauses
 ].
+
+func main inductive, string -> list (pred).
+main T Prefix C :- coq.mutual? T, !,
+  coq.mutual.members T TS,
+  std.map TS (t\c\ sigma p\ derive.mutual.selected-prefix T Prefix t p, main1 t p c) CS,
+  std.flatten CS C.
+main T Prefix C :- main1 T Prefix C.
 
 }
 
