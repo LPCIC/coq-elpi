@@ -21,7 +21,14 @@ std.stop-do! [P|PS] :- coq.say P, ((pi x\ stop x :- !, fail) ==> P), !, std.stop
 std.stop-do! [P|_] :- coq.say "STOP" P.
 
 func main inductive, string -> list (pred).
-main I Prefix AllCL :- std.do! [
+main T Prefix C :- coq.mutual? T, !,
+  coq.mutual.members T TS,
+  std.map TS (t\c\ sigma p\ derive.mutual.selected-prefix T Prefix t p, main1 t p c) CS,
+  std.flatten CS C.
+main T Prefix C :- main1 T Prefix C.
+
+func main1 inductive, string -> list (pred).
+main1 I Prefix AllCL :- std.do! [
   
   std.assert! (tag-for I Tag) "no tag for this inductive, run that derivation first",
 
@@ -53,7 +60,7 @@ main I Prefix AllCL :- std.do! [
   std.assert-ok! (coq.elaborate-skeleton Body_PSkel Ty_P Body_P) "derive.fields generates illtyped constructP",
   Name_P is Prefix ^ "constructP",
   coq.ensure-fresh-global-id Name_P FName_P,
-  coq.env.add-const FName_P Body_P Ty_P @opaque! ConstructP, 
+  coq.env.add-const FName_P Body_P Ty_P @opaque! ConstructP,
 
   AllCL = [fields-for I Fields_t Fields Construct ConstructP|CLB],
   std.forall AllCL (x\ coq.elpi.accumulate _ "derive.fields.db" (clause _ _ x)),
@@ -63,9 +70,15 @@ main I Prefix AllCL :- std.do! [
 % ----------------------------------------------------------------------
 
 :index (1)
+func type-param-domain term -> term.
+type-param-domain I Ty :-
+  std.assert-ok! (coq.typecheck I ITy) "derive.fields: illtyped type parameter head",
+  ITy = prod _ Ty _.
+
 func fields_t.main eqb.eqType, term -> term.
-fields_t.main (eqb.type-param F) I {{ fun p : Type => lp:(R p) }} :- !,
-  @pi-trm `p` {{ Type }} x\p\
+fields_t.main (eqb.type-param F) I (fun `p` Ty R) :- !,
+  type-param-domain I Ty,
+  @pi-trm `p` Ty x\p\
     fields_t.main (F x) {coq.mk-app I [p]} (R p).
   
 fields_t.main (eqb.value-param TY F) I {{ fun p : lp:Ty => lp:(R p) }} :- !,
@@ -90,8 +103,9 @@ fields_t.k Params (eqb.constructor K _) T :-
 
 % ----------------------------------------------------------------------
 func fields.main eqb.eqType, term, term, term -> term.
-fields.main (eqb.type-param F) I F_t Tag {{ fun p : Type => lp:(R p) }} :- !,
-  @pi-trm `p` {{ Type }} x\p\
+fields.main (eqb.type-param F) I F_t Tag (fun `p` Ty R) :- !,
+  type-param-domain I Ty,
+  @pi-trm `p` Ty x\p\
     fields.main (F x) {coq.mk-app I [p]} {coq.mk-app F_t [p]} {coq.mk-app Tag [p]} (R p).
 
 fields.main (eqb.value-param TY F) I F_t Tag {{ fun p : lp:Ty => lp:(R p) }} :- !,
@@ -140,9 +154,10 @@ data box-spec.
 
 func box.aux eqb.eqType, term -> list box-spec.
 box.aux (eqb.type-param F) I L :-
-  (@pi-trm `p` {{ Type }} x\y\
+  type-param-domain I Ty,
+  (@pi-trm `p` Ty x\y\
     box.aux (F x) {coq.mk-app I [y]} (L1 y)),
-  distribute L1 (f\r\ sigma U\ r = parameter "A" explicit (sort (typ U)) f) L.
+  distribute L1 (f\r\ r = parameter "A" explicit Ty f) L.
 
 box.aux (eqb.value-param TY F) I L :-
   feqb.trm->term TY Ty,
@@ -184,8 +199,9 @@ distribute (x\ [same-box K| XS x]) F [same-box K|R] :- distribute XS F R.
 % ----------------------------------------------------------------------
 :index(1)
 func construct.main eqb.eqType, term, constant -> term.
-construct.main (eqb.type-param F) I F_t {{ fun p : Type => lp:(R p) }} :-
-  @pi-trm `p` {{ Type }} x\p\
+construct.main (eqb.type-param F) I F_t (fun `p` Ty R) :-
+  type-param-domain I Ty,
+  @pi-trm `p` Ty x\p\
     construct.main (F x) {coq.mk-app I [p]} F_t (R p).
 
 construct.main (eqb.value-param TY F) I F_t {{ fun p : lp:Ty => lp:(R p) }} :-
