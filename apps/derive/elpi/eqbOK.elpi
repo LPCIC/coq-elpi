@@ -57,7 +57,14 @@ add-sumbool (eqb.value-param TY F) Reflect  {{ fun x : lp:Ty => lp:(R x) }} :-
 add-sumbool (eqb.inductive _ _) Reflect {{reflect_dec _ _ lp:Reflect}}.
 
 func main gref, string -> list (pred).
-main (indt I) Prefix [CL] :- std.do! [
+main (indt T) Prefix C :- coq.mutual? T, !,
+  coq.mutual.members T TS,
+  std.map TS (t\c\ sigma p\ derive.mutual.selected-prefix T Prefix t p, main1 (indt t) p c) CS,
+  std.flatten CS C.
+main T Prefix C :- main1 T Prefix C.
+
+func main1 gref, string -> list (pred).
+main1 (indt I) Prefix [CL] :- std.do! [
   std.assert! (eqType (indt I) FI) "this inductive is not supported",
   std.assert! (eqcorrect-for (indt I) Correct Refl) "run eqbcorrect before",
 
@@ -80,7 +87,7 @@ main (indt I) Prefix [CL] :- std.do! [
   coq.register (const Reflect_sb) (coq.register.scheme (indt I) coq.register.scheme.eq_dec),
 
 ].
-main (const C) Prefix [CL] :- std.do! [
+main1 (const C) Prefix [CL] :- std.do! [
   std.assert! (eqb-for (global (const C)) (global (const C)) F) "run eqb before",
   std.assert! (eqcorrect-for (const C) Correct Refl) "run eqbcorrect before",
   add-reflect (eqb.inductive _ _) (global (const Correct)) (global (const Refl)) Breflect,
@@ -94,6 +101,6 @@ main (const C) Prefix [CL] :- std.do! [
   coq.elpi.accumulate _ "derive.eqType.db" (clause _ _ (eqType (const C) eqb.axiom)),
 
 ].
-main (indc _) _ _ :- stop "cannot call eqbOK on a constructor".
+main1 (indc _) _ _ :- stop "cannot call eqbOK on a constructor".
 
 }
