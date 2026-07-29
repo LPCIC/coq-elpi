@@ -112,8 +112,149 @@ params 0 Ity K KT Arity (fun `P` Pty p\ Bo p) :-
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+namespace mutual {
+
+% spec GR GRR IsT Arity K KT: GR is a member of the block, GRR is its unary
+% parametricity translation, IsT is GRR applied to the parameters processed so
+% far, Arity, K and KT are the arity, constructors and constructor types of IsT
+data spec.
+symb spec : inductive -> inductive -> term -> term -> list term -> list term -> spec.
+
+func spec-of inductive -> spec.
+spec-of GR (spec GR GRR (global (indt GRR)) Arity K KT) :-
+  reali (global (indt GR)) (global (indt GRR)),
+  coq.env.indt GRR _ _ _ Arity KGR KT,
+  std.map KGR (k\r\ r = global (indc k)) K.
+
+func spec-apply-param term, spec -> spec.
+spec-apply-param A (spec GR GRR IsT (prod _ _ F) K KT)
+    (spec GR GRR IsTA (F A) KA KTA) :- !,
+  coq.mk-app IsT [A] IsTA,
+  map K (k\ coq.mk-app k [A]) KA,
+  map KT (coq.subst-prod [A]) KTA.
+spec-apply-param _ _ _ :- stop "derive.induction: mutual parameter mismatch".
+
+func constructors list spec -> list term, list term.
+constructors [] [] [].
+constructors [spec _ _ _ _ K KT|SS] KAll KTAll :-
+  constructors SS KRest KTRest,
+  std.append K KRest KAll,
+  std.append KT KTRest KTAll.
+
+% The code for a single inductive is reused: copy replaces each member of the
+% block, applied to the parameters, by its motive (see mk-subst-clause), and
+% paramX.prove replaces it by its recursive function (see prove-clause)
+
+func subst-clauses spec, term -> list (pred).
+subst-clauses (spec _ _ IsT _ _ _) P C :- mk-subst-clause IsT P C.
+
+func prove-clause spec, term -> (pred).
+prove-clause (spec _ _ IsT Arity _ _) F C :-
+  copy IsT P,
+  derive.param1.functor.mk-rec-clause Arity IsT P F C.
+
+func arity-length term -> int.
+arity-length (prod _ _ T) N :- !, (pi x\ arity-length (T x) M), N is M + 1.
+arity-length (sort _) 0 :- !.
+arity-length _ _ :- stop "derive.induction: mutual indexed data types not supported".
+
+% the type of the recursive function for IsT: forall idx x, IsT idx x -> P idx x
+func fix-ty term, term -> term.
+fix-ty IsT (prod N S T) (prod N S R) :- !,
+  @pi-decl N S x\ fix-ty {coq.mk-app IsT [x]} (T x) (R x).
+fix-ty IsT (sort _) (prod `x` IsT _\ P) :- !, copy IsT P.
+fix-ty _ _ _ :- stop "derive.induction: mutual indexed data types not supported".
+
+% the body of the recursive function for IsT, as for a single inductive
+func fix-body spec -> term.
+fix-body (spec _ _ IsT Arity _ _) Body :- branches Arity IsT [] 0 _ _ Body.
+
+func mfix-aux list spec, list spec, list term -> mfix-block.
+mfix-aux All [] RevF (mfix-bo Bodies) :- !,
+  std.rev RevF Fs,
+  std.map2 All Fs prove-clause Clauses,
+  Clauses ==> std.map All fix-body Bodies.
+mfix-aux All [spec _ GRR IsT Arity _ _|SS] RevF (mfix-ty N Recno Ty Rest) :-
+  ID is {coq.gref->id (indt GRR)} ^ "_induction_rec",
+  coq.id->name ID N,
+  fix-ty IsT Arity Ty,
+  arity-length Arity Recno,
+  @pi-decl N Ty f\ mfix-aux All SS [f|RevF] (Rest f).
+
+func mk-mfix list spec, int -> term.
+mk-mfix Specs Focus (mfix Focus Recno Block) :-
+  std.nth Focus Specs (spec _ _ _ Arity _ _),
+  arity-length Arity Recno,
+  mfix-aux Specs Specs [] Block.
+
+% abstracts the hypotheses for all the constructors of the block
+func hyps list term, list term, list spec, int -> term.
+hyps [] [] All Focus R :- !,
+  mk-mfix All Focus R.
+hyps [K|KS] [KT|KTS] All Focus (fun HN HTy R) :-
+  coq.name-suffix `H` {coq.gref->id {coq.term->gref K}} HN,
+  hyp KT HTy,
+  @pi-decl HN HTy h\
+    induction-hyp-db K h =!=>
+      hyps KS KTS All Focus (R h).
+
+% abstracts a motive for each member of the block
+func motives list spec, list spec, list term, int -> term.
+motives All [] RevPs Focus R :- !,
+  std.rev RevPs Ps,
+  std.map2 All Ps subst-clauses Clauses,
+  std.flatten Clauses Subst,
+  constructors All K KT,
+  Subst ==> hyps K KT All Focus R.
+motives All [spec _ _ _ Arity _ _|SS] RevPs Focus (fun `P` PTy R) :-
+  truncated-predicate-ty Arity PTy,
+  @pi-decl `P` PTy p\ motives All SS [p|RevPs] Focus (R p).
+
+% abstracts the parameters of the block
+func params int, list spec, int -> term.
+params 0 Specs Focus R :- !, motives Specs Specs [] Focus R.
+params N ([spec _ _ _ (prod A TA _) _ _|_] as Specs) Focus (fun A TA R) :- N > 0, !,
+  M is N - 1,
+  @pi-decl A TA a\ sigma Specs1\
+    std.map Specs (spec-apply-param a) Specs1,
+    params M Specs1 Focus (R a).
+params _ _ _ _ :- stop "derive.induction: mutual parameter mismatch".
+
+func add-consts list spec, list spec, inductive, string, int, int -> list (pred).
+add-consts _ [] _ _ _ _ [] :- !.
+add-consts All [spec GR _ _ _ _ _|SS] Selected Prefix Lno Focus [Clause|CS] :- std.do! [
+  params Lno All Focus R,
+  std.assert-ok! (coq.typecheck R Ty) "derive.induction generates illtyped mutual term",
+  derive.mutual.selected-prefix Selected Prefix GR P,
+  Name is P ^ "induction",
+  coq.ensure-fresh-global-id Name FName,
+  coq.env.add-const FName R Ty @transparent! I,
+  Clause = (induction-db GR (global (const I)) :- !),
+  coq.elpi.accumulate _ "derive.induction.db" (clause _ (before "induction-db:fail") Clause),
+  Focus1 is Focus + 1,
+  add-consts All SS Selected Prefix Lno Focus1 CS
+].
+
+func main inductive, list inductive, string -> list (pred).
+main Selected GRS Prefix Clauses :- std.do! [
+  std.map GRS spec-of Specs,
+  Specs = [spec _ GRR _ _ _ _|_],
+  coq.env.indt GRR _ Lno Luno _ _ _,
+  assert! (Lno = Luno) "derive.induction: Non-uniform parameters not supported",
+  if (coq.env.informative? GRR) (Informative = [informative]) (Informative = []),
+  Informative =!=> add-consts Specs Specs Selected Prefix Lno 0 Clauses
+].
+
+}
+
 func main inductive, string -> list (pred).
-main GR Prefix [Clause] :- do! [
+main T Prefix C :- coq.mutual? T, !,
+  coq.mutual.members T TS,
+  mutual.main T TS Prefix C.
+main T Prefix C :- main1 T Prefix C.
+
+func main1 inductive, string -> list (pred).
+main1 GR Prefix [Clause] :- do! [
   T = global (indt GR),
 
   if (coq.env.informative? GR) (Informative = [informative]) (Informative = []),
