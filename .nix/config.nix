@@ -11,11 +11,13 @@ let
     "mathcomp-finmap"
     "mathcomp-real-closed"
     "coqeal"
+    "iris"
     "ITree"
     "mathcomp-word"
     "mathcomp-zify"
     "multinomials"
     "odd-order"
+    "stdpp"  # doesn't depend on elpi but iris master only compiles on stdpp master (and not even that is really true)
     "trakt"
   ];
   common-bundles = listToAttrs (forEach master (p:
@@ -108,6 +110,8 @@ in
       mathcomp-word.job = false;  # needs Rocq 9.1
       jasmin.job = false;  # needs Rocq 9.1
       odd-order.job = false;  # needs Rocq 9.2
+      stdpp.job = false;  # needs Rocq 9.2
+      iris.job = false;  # needs Rocq 9.2
     };
 
     "rocq-9.1".rocqPackages = common-bundles // {
@@ -119,6 +123,8 @@ in
       multinomials.job = false;  # needs Rocq 9.2
       coqeal.job = false;  # needs multinomials, whose master needs Rocq 9.2
       odd-order.job = false;  # needs Rocq 9.2
+      stdpp.job = false;  # needs Rocq 9.2
+      iris.job = false;  # needs Rocq 9.2
     };
 
     "rocq-9.2".rocqPackages = common-bundles // {
