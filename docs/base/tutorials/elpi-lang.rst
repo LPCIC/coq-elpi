@@ -493,8 +493,8 @@ the first argument of :e:`age` is flagged as input.
 
       f 1 = f X % ok
       f X = f 1 % ok
-      pattern_match (f X) (f 1) % ok
-      pattern_match (f 1) (f X) % ko (the pattern is the first argument)
+      pattern_match (f 1) (f X) % ok
+      pattern_match (f X) (f 1) % ko (the pattern is the first argument)
 
 The only drawback of marking the first argument of :e:`age` as an imput
 is that it will prevent to use the predicate in the other direction, e.g. to
