@@ -379,7 +379,7 @@ common-mutual (eqb.value-param TY F) Params Ind MutualFIs MutualRealis O :- std.
   mk-reali T TR,
   std.assert! (param1-inhab-db TR Is_full) "not trivially inhabited",
   @pi-trm `a` T aa\a\
-    reali a {{ lp:Is_full lp:a }} => std.do! [
+    reali a {{ lp:Is_full lp:a }} => sigma MutualFIs1\ std.do! [
       std.map MutualFIs (fi\fi1\ sigma F1 TY1\ fi = eqb.value-param TY1 F1, fi1 = F1 aa) MutualFIs1,
       common-mutual (F aa) [a|Params]
         {{ lp:Ind lp:a (lp:Is_full lp:a) }}

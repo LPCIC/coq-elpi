@@ -3714,70 +3714,110 @@ Module Type ValueParamMutualEqbExpected.
        a_construct n (a_tag n i) (a_fields n i) = Some i.
   Parameter b_constructP : forall (n : nat) (i : b n),
        b_construct n (b_tag n i) (b_fields n i) = Some i.
-  Definition a_eqb : forall n m : nat, a n -> a m -> bool :=
-  fix a_eqb_rec (n m : nat) (x : a n) (y : a m) {struct x} : bool :=
-    match x with
-    | ak _ bx =>
-        match y with
-        | ak _ by0 => b_eqb_rec n m bx by0
-        end
+  Definition a_eqb : forall x y : nat, a x -> a y -> bool :=
+  fun x y : nat =>
+  fix a (x1 : a x) (x2 : a y) {struct x1} : bool :=
+    match x1 with
+    | ak _ b0 =>
+        eqb_core_defs.eqb_body (tagB:=a_tag y)
+          (fields_tA:=fun _ : BinNums.positive => box_a_ak x)
+          (fields_tB:=a_fields_t y) (a_fields y)
+          (fun (_ : BinNums.positive) (a0 : box_a_ak x) (b1 : box_a_ak y) =>
+           match a0 with
+           | {| Box_a_ak_0 := Box_a_ak_0 |} =>
+               match b1 with
+               | {| Box_a_ak_0 := Box_a_ak_1 |} =>
+                   (b Box_a_ak_0 Box_a_ak_1 && true)%bool
+               end
+           end)
+          (t1:=a_tag x (ak x b0)) {| Box_a_ak_0 := b0 |} x2
     end
-  with b_eqb_rec (n m : nat) (x : b n) (y : b m) {struct x} : bool :=
-    match x with
-    | bk _ ax =>
-        match y with
-        | bk _ ay => a_eqb_rec n m ax ay
-        end
+  with b (x1 : b x) (x2 : b y) {struct x1} : bool :=
+    match x1 with
+    | bk _ a0 =>
+        eqb_core_defs.eqb_body (tagB:=b_tag y)
+          (fields_tA:=fun _ : BinNums.positive => box_b_bk x)
+          (fields_tB:=b_fields_t y) (b_fields y)
+          (fun (_ : BinNums.positive) (a1 : box_b_bk x) (b0 : box_b_bk y) =>
+           match a1 with
+           | {| Box_b_bk_0 := Box_b_bk_0 |} =>
+               match b0 with
+               | {| Box_b_bk_0 := Box_b_bk_1 |} =>
+                   (a Box_b_bk_0 Box_b_bk_1 && true)%bool
+               end
+           end)
+          (t1:=b_tag x (bk x a0)) {| Box_b_bk_0 := a0 |} x2
     end
-  for a_eqb_rec.
-  Definition b_eqb : forall n m : nat, b n -> b m -> bool :=
-  fix a_eqb_rec (n m : nat) (x : a n) (y : a m) {struct x} : bool :=
-    match x with
-    | ak _ bx =>
-        match y with
-        | ak _ by0 => b_eqb_rec n m bx by0
-        end
+  for a.
+  Definition b_eqb : forall x y : nat, b x -> b y -> bool :=
+  fun x y : nat =>
+  fix a (x1 : a x) (x2 : a y) {struct x1} : bool :=
+    match x1 with
+    | ak _ b0 =>
+        eqb_core_defs.eqb_body (tagB:=a_tag y)
+          (fields_tA:=fun _ : BinNums.positive => box_a_ak x)
+          (fields_tB:=a_fields_t y) (a_fields y)
+          (fun (_ : BinNums.positive) (a0 : box_a_ak x) (b1 : box_a_ak y) =>
+           match a0 with
+           | {| Box_a_ak_0 := Box_a_ak_0 |} =>
+               match b1 with
+               | {| Box_a_ak_0 := Box_a_ak_1 |} =>
+                   (b Box_a_ak_0 Box_a_ak_1 && true)%bool
+               end
+           end)
+          (t1:=a_tag x (ak x b0)) {| Box_a_ak_0 := b0 |} x2
     end
-  with b_eqb_rec (n m : nat) (x : b n) (y : b m) {struct x} : bool :=
-    match x with
-    | bk _ ax =>
-        match y with
-        | bk _ ay => a_eqb_rec n m ax ay
-        end
+  with b (x1 : b x) (x2 : b y) {struct x1} : bool :=
+    match x1 with
+    | bk _ a0 =>
+        eqb_core_defs.eqb_body (tagB:=b_tag y)
+          (fields_tA:=fun _ : BinNums.positive => box_b_bk x)
+          (fields_tB:=b_fields_t y) (b_fields y)
+          (fun (_ : BinNums.positive) (a1 : box_b_bk x) (b0 : box_b_bk y) =>
+           match a1 with
+           | {| Box_b_bk_0 := Box_b_bk_0 |} =>
+               match b0 with
+               | {| Box_b_bk_0 := Box_b_bk_1 |} =>
+                   (a Box_b_bk_0 Box_b_bk_1 && true)%bool
+               end
+           end)
+          (t1:=b_tag x (bk x a0)) {| Box_b_bk_0 := a0 |} x2
     end
-  for b_eqb_rec.
-  Definition a_eqb_fields : forall n m : nat,
-       (a n -> a m -> bool) ->
-       BinNums.positive -> box_a_ak n -> box_a_ak m -> bool :=
-  fun (n m : nat) (_ : a n -> a m -> bool) (_ : BinNums.positive)
-      (x : box_a_ak n) (y : box_a_ak m) =>
-  match x with
-  | {| Box_a_ak_0 := bx |} =>
-      match y with
-      | {| Box_a_ak_0 := by0 |} => b_eqb n m bx by0
+  for b.
+  Definition a_eqb_fields : forall x y : nat,
+       (a x -> a y -> bool) ->
+       BinNums.positive -> box_a_ak x -> box_a_ak y -> bool :=
+  fun (x y : nat) (_ : a x -> a y -> bool) (_ : BinNums.positive)
+      (a : box_a_ak x) (b : box_a_ak y) =>
+  match a with
+  | {| Box_a_ak_0 := Box_a_ak_0 |} =>
+      match b with
+      | {| Box_a_ak_0 := Box_a_ak_1 |} =>
+          (b_eqb x y Box_a_ak_0 Box_a_ak_1 && true)%bool
       end
   end.
-  Definition b_eqb_fields : forall n m : nat,
-       (b n -> b m -> bool) ->
-       BinNums.positive -> box_b_bk n -> box_b_bk m -> bool :=
-  fun (n m : nat) (_ : b n -> b m -> bool) (_ : BinNums.positive)
-      (x : box_b_bk n) (y : box_b_bk m) =>
-  match x with
-  | {| Box_b_bk_0 := ax |} =>
-      match y with
-      | {| Box_b_bk_0 := ay |} => a_eqb n m ax ay
+  Definition b_eqb_fields : forall x y : nat,
+       (b x -> b y -> bool) ->
+       BinNums.positive -> box_b_bk x -> box_b_bk y -> bool :=
+  fun (x y : nat) (_ : b x -> b y -> bool) (_ : BinNums.positive)
+      (a : box_b_bk x) (b : box_b_bk y) =>
+  match a with
+  | {| Box_b_bk_0 := Box_b_bk_0 |} =>
+      match b with
+      | {| Box_b_bk_0 := Box_b_bk_1 |} =>
+          (a_eqb x y Box_b_bk_0 Box_b_bk_1 && true)%bool
       end
   end.
 End ValueParamMutualEqbExpected.
 
-Module ValueParamMutualEqbUnsupported.
+Module ValueParamMutualEqb <: ValueParamMutualEqbExpected.
   Inductive a (n : nat) : Type :=
   | ak (b0 : b)
   with b (n : nat) : Type :=
   | bk (a0 : a).
 
-  Fail #[only(eqb)] derive a.
-End ValueParamMutualEqbUnsupported.
+  #[only(eqb)] derive a.
+End ValueParamMutualEqb.
 
 Module MutualEqbCorrect <: MutualEqbCorrectExpected.
   Include test_derive_corelib.Mutual.Tree.
@@ -4769,7 +4809,7 @@ Module MutualTwoTypeParameters.
 End MutualTwoTypeParameters.
 
 Module MutualValueParameter.
-  #[only(param1,param1_congr,param1_inhab,param1_trivial,param1_functor,param2)]
+  #[only(param1,param1_congr,param1_inhab,param1_trivial,param1_functor,param2,eqbOK)]
     derive nat.
 
   Inductive valued (n : nat) : Type :=
@@ -4778,7 +4818,7 @@ Module MutualValueParameter.
   | valued_done
   | valued_more (r : valued).
 
-  #[only(param1,param1_congr,param1_inhab,param1_trivial,param1_functor,induction,param2)]
+  #[only(param1,param1_congr,param1_inhab,param1_trivial,param1_functor,induction,param2,eqbOK)]
     derive valued.
 
   Check is_valued_node : forall n Pn r,
@@ -4792,4 +4832,30 @@ Module MutualValueParameter.
     (forall r, is_valued n Pn r -> P r -> Q (valued_more n r)) ->
     forall x, is_valued n Pn x -> P x.
   Check valued_R : forall n1 n2, nat_R n1 n2 -> valued n1 -> valued n2 -> Type.
+  Check valued_eqb : forall n m, valued n -> valued m -> bool.
+  Check valued_eqb_correct : forall n (x : valued n),
+    eqb_core_defs.eqb_correct_on (valued_eqb n n) x.
+  Check valued_tail_eqb_refl : forall n (x : valued_tail n),
+    eqb_core_defs.eqb_refl_on (valued_tail_eqb n n) x.
+  Check valued_tail_eqb_OK : forall n (x y : valued_tail n),
+    reflect (x = y) (valued_tail_eqb n n x y).
 End MutualValueParameter.
+
+Module MutualMixedParametersEqb.
+  #[only(eqbOK)] derive nat.
+
+  Inductive mixed (A : Type) (n : nat) (B : Type) : Type :=
+  | mixed_node (a : A) (r : mixed_tail)
+  with mixed_tail (A : Type) (n : nat) (B : Type) : Type :=
+  | mixed_done (b : B)
+  | mixed_more (m : nat) (r : mixed).
+
+  #[only(eqbOK)] derive mixed.
+
+  Check mixed_eqb : forall A, (A -> A -> bool) -> forall n m B, (B -> B -> bool) ->
+    mixed A n B -> mixed A m B -> bool.
+  Check mixed_tail_eqb_OK : forall A eqA, (forall x y : A, reflect (x = y) (eqA x y)) ->
+    forall n B eqB, (forall x y : B, reflect (x = y) (eqB x y)) ->
+    forall x y : mixed_tail A n B,
+      reflect (x = y) (mixed_tail_eqb A eqA n n B eqB x y).
+End MutualMixedParametersEqb.

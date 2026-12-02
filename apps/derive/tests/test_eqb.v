@@ -156,7 +156,7 @@ Module EqbParametrized.
   Redirect "tmp" Check pforest_eqb : forall A, (A -> A -> bool) -> pforest A -> pforest A -> bool.
 End EqbParametrized.
 
-Module EqbUnsupportedValueParam.
+Module EqbValueParam.
 
   Inductive a (n : nat) : Type := ak (b0 : b n)
   with b (n : nat) : Type := bk (a0 : a n).
@@ -164,9 +164,11 @@ Module EqbUnsupportedValueParam.
   Elpi derive.eqType.ast a.
   Elpi derive.tag a.
   Elpi derive.fields a.
-  (* Value-parameterized mutual eqb is intentionally unsupported for now. *)
-  Fail Elpi derive.eqb a.
-End EqbUnsupportedValueParam.
+  Elpi derive.eqb a.
+
+  Redirect "tmp" Check a_eqb : forall n m : nat, a n -> a m -> bool.
+  Redirect "tmp" Check b_eqb : forall n m : nat, b n -> b m -> bool.
+End EqbValueParam.
 
 Module EqbTripleFromBeta.
 
