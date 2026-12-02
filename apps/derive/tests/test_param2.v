@@ -268,3 +268,47 @@ Module SetNested.
   Elpi derive.param2 pr.
   Redirect "tmp" Check pr_R : pr -> pr -> Type.
 End SetNested.
+
+Module Coverage.
+Import test_derive_corelib.Coverage.
+
+Elpi derive.param2 empty.
+Elpi derive.param2 mempty.
+Elpi derive.param2 unit.
+Elpi derive.param2 munit.
+Elpi derive.param2 peano.
+Elpi derive.param2 mpeano.
+Elpi derive.param2 option.
+Elpi derive.param2 moption.
+Elpi derive.param2 pair.
+Elpi derive.param2 seq.
+Elpi derive.param2 box_peano.
+Elpi derive.param2 rose.
+Elpi derive.param2 rose_p.
+Elpi derive.param2 rose_o.
+Elpi derive.param2 mtree.
+Elpi derive.param2 nest.
+Elpi derive.param2 w.
+Elpi derive.param2 vect.
+Elpi derive.param2 dyn.
+Fail Elpi derive.param2 zeta.
+Elpi derive.param2 beta.
+Elpi derive.param2 iota.
+Elpi derive.param2 large.
+Fail Elpi derive.param2 prim_int.
+Fail Elpi derive.param2 prim_float.
+Fail Elpi derive.param2 prim_string.
+Elpi derive.param2 fo_record.
+Elpi derive.param2 pa_record.
+Elpi derive.param2 pr_record.
+Elpi derive.param2 dep_record.
+Elpi derive.param2 enum.
+Fail Elpi derive.param2 is_zero.
+Fail Elpi derive.param2 sigma_bool.
+Fail Elpi derive.param2 sigma_bool2.
+Fail Elpi derive.param2 is_leq.
+Fail Elpi derive.param2 ord.
+Fail Elpi derive.param2 ord2.
+Fail Elpi derive.param2 val.
+Elpi derive.param2 alias.
+End Coverage.

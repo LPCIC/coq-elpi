@@ -26,12 +26,12 @@ Fail Elpi derive.eqcorrect vect.
 Fail Elpi derive.eqcorrect dyn.
 Elpi derive.eqcorrect zeta.
 Elpi derive.eqcorrect beta.
-Fail Elpi derive.eqcorrect iota.
+Fail Elpi derive.eqcorrect iota. (* expected *)
 (*
 Elpi derive.eqcorrect large.
 *)
 Elpi derive.eqcorrect prim_int.
-Fail Elpi derive.eqcorrect prim_float.
+Fail Elpi derive.eqcorrect prim_float. (* expected *)
 Elpi derive.eqcorrect prim_string.
 Elpi derive.eqcorrect fo_record.
 Elpi derive.eqcorrect pa_record.
@@ -43,11 +43,11 @@ Elpi derive.eqcorrect bool.
 Fail Elpi derive.eqcorrect sigma_bool.
 Fail Elpi derive.eqcorrect ord.
 Fail Elpi derive.eqcorrect val.
-Fail Elpi derive.eqcorrenct mempty.
-Fail Elpi derive.eqcorrenct munit.
-Fail Elpi derive.eqcorrenct mpeano.
-Fail Elpi derive.eqcorrenct moption.
-Fail Elpi derive.eqcorrenct mtree.
+Elpi derive.eqcorrect mempty.
+Fail Elpi derive.eqcorrect munit.
+Fail Elpi derive.eqcorrect mpeano.
+Fail Elpi derive.eqcorrect moption.
+Fail Elpi derive.eqcorrect mtree.
 
 End Coverage.
 
