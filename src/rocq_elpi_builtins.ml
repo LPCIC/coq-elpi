@@ -1235,11 +1235,20 @@ let comAssumption_declare_axiom coe ~local ~kind ~univs ~impargs ~inline ~name t
   ComAssumption.declare_axiom ~coe ~local ~kind ~univs ~impargs ~inline ~name:name.CAst.v ty
 let declare_mutual_inductive_with_eliminations ~primitive_expected ~default_dep_elim x y z =
   DeclareInd.declare_mutual_inductive_with_eliminations ~primitive_expected ~default_dep_elim x y z
-[%%else]
+[%%elif coq = "9.1" || coq = "9.2" || coq = "9.3"]
 let comAssumption_declare_axiom coe ~local ~kind ~univs ~impargs ~inline ~name ty =
   ComAssumption.declare_axiom ~coe ~local ~kind ~univs ~impargs ~inline ~name ty
 let declare_mutual_inductive_with_eliminations ~primitive_expected ~default_dep_elim x y z =
   DeclareInd.declare_mutual_inductive_with_eliminations ~default_dep_elim x y z
+[%%else]
+let comAssumption_declare_axiom coe ~local ~kind ~univs ~impargs ~inline ~name ty =
+  ComAssumption.declare_axiom ~coe ~local ~kind ~univs ~impargs ~inline ~name ty
+let declare_mutual_inductive_with_eliminations ~primitive_expected ~default_dep_elim x y z =
+  let poly = match x.Entries.mind_entry_universes with
+  | Entries.Polymorphic_ind_entry _ -> PolyFlags.of_univ_poly true
+  | Entries.Monomorphic_ind_entry | Entries.Template_ind_entry _ -> PolyFlags.default
+  in
+  DeclareInd.declare_mutual_inductive_with_eliminations ~default_dep_elim ~poly x y z
 [%%endif]
 
 let cinfo_make _ _ _using =
