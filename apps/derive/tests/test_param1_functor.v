@@ -119,3 +119,10 @@ Module FunctorIndexedPositive.
   Redirect "tmp" Check is_itree_functor.
   Redirect "tmp" Check is_iforest_functor.
 End FunctorIndexedPositive.
+
+(* the translation of a coinductive type is coinductive: no fixpoint on it *)
+Module CoInductiveFunctor.
+  CoInductive stream := SCons (n : peano) (s : stream).
+  Elpi derive.param1 stream.
+  Fail Elpi derive.param1.functor is_stream.
+End CoInductiveFunctor.

@@ -84,31 +84,6 @@ assert-uniform Derivation I Lno :-
   std.assert! (Lno = Luno) M.
 
 
-/*
-   Mutual param1 translations are built with coq.build-mindt-decl Specs 0 0.
-   Depending on the shape of the translated block, the generated is_* inductive
-   may report no uniform parameters even when the original block had uniform
-   parameters. Derivations over is_* blocks therefore use the generated count
-   when available and otherwise fall back to twice the original uniform
-   parameter count.
-*/
-func translated-lno list inductive, inductive -> int.
-translated-lno _ FirstGRR Lno :-
-  coq.env.indt FirstGRR _ Lno _ _ _ _, Lno > 0, !.
-translated-lno [FirstOrig|_] _ Lno :- !,
-  assert-uniform "paramX" FirstOrig OrigLno,
-  Lno is 2 * OrigLno.
-translated-lno _ _ 0 :- !.
-
-func translated-lno-gref gref, gref -> int.
-translated-lno-gref _ (indt IsGR) Lno :-
-  coq.env.indt IsGR _ Lno _ _ _ _, Lno > 0, !.
-translated-lno-gref (indt Orig) (indt _) Lno :-
-  coq.mutual? Orig, !,
-  assert-uniform "paramX" Orig OrigLno,
-  Lno is 2 * OrigLno.
-translated-lno-gref _ _ 0 :- !.
-
 func translated-members list inductive -> list inductive.
 translated-members [] [].
 translated-members [I|IS] [IR|IRS] :-

@@ -20,10 +20,7 @@ param1-functor-db (app[global (indt GR1)|A1]) (app[global (indt GR2)|A2]) R :-
 
 namespace derive.param1.functor {
 
-pred skip int. % position of a parameter that has to be skipped
-
 % Building the body %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-func self -> term.
 
 func bo-idx
   term, % inductive arity (input)
@@ -76,19 +73,6 @@ bo-k-args.aux K [A,PA|Args] [_,_|Types] {{ forall x px, lp:(Ty x px) }} R :-
 
 bo-k-args.aux R [] [] _ R.
 
-% Take in input a mapping function for each parameter (not to be skipped)
-% and then do the fixpoint
-
-func bo-params
-  int, % current parameter
-  int, % number of parameters
-  term, % inductive type (input) applied to parameters handled so far
-  term, % inductive type (output) applied to parameters handled so far
-  term, % inductive arity (input)
-  term, % inductive arity (output)
-  list term % output parameters so far
-  -> term. % map function
-
 func mk-rec-clause term, term, term, term -> (pred).
 mk-rec-clause (prod _ _ x\prod _ _ (P x)) T1 T2 F (pi x px\C x px) :- !,
   pi x px\ mk-rec-clause (P x px) {coq.mk-app T1 [x,px]} {coq.mk-app T2 [x,px]} {coq.mk-app F [x,px]} (C x px).
@@ -100,36 +84,6 @@ mk-rec-clause-app (prod _ _ x\prod _ _ (P x)) T1 T2 F (pi x px py\C x px py) :- 
 mk-rec-clause-app (prod _ _ _\sort S) T1 T2 F (pi x\C x) :-
   pi x \ mk-rec-clause-app (sort S) {coq.mk-app T1 [x]} {coq.mk-app T2 [x]} {coq.mk-app F [x]} (C x).
 mk-rec-clause-app (sort _) T1 T2 F (param1-functor-db T1 T2 F).
-
-bo-params Lno Lno Ity1 Ity2 A1 _ Ps (fix `f` Recno Fty Bo) :- !,
-  @pi-decl `rec` Fty f\
-      mk-rec-clause A1 Ity1 Ity2 f (C f),
-      mk-rec-clause-app A1 Ity1 Ity2 f (D f),
-      (D f) =!=> (C f) =!=> bo-idx A1 Ity1 Ity2 0 Ps Recno (Bo f) Fty.
-
-bo-params N Lno Ity1 Ity2 {{ forall (a : lp:T1) (p : a -> Type), lp:(Rty1 a p) }}
-                          {{ forall (a : _) (p : a -> Type), lp:(Rty2 a p) }}
-                          Ps R :- whd T1 [] {{ Type }} [], !,
-  N1 is N + 2,
-  (pi a b f \ mk-map-ty a {{ lp:a -> Type }} b {{ lp:b -> Type }} f (FAB a b) _ (Clause a b f)),
-  R = {{ fun (a : Type) (pa pb : a -> Type) (f : forall x : a, pa x -> pb x) => lp:(Bo a pa pb f) }},
-  pi a pa pb f\ sigma Ity1A Ity2A \
-    coq.mk-app Ity1 [a,pa] Ity1A,
-    coq.mk-app Ity2 [a,pb] Ity2A,
-    Clause pa pb f =>
-    decl a `a` {{ Type }} =>
-    decl pa `pa` {{ lp:a -> Type }} =>
-    decl pb `pb` {{ lp:a -> Type }} =>
-    decl f `f` (FAB pa pb) =>
-      bo-params N1 Lno Ity1A Ity2A (Rty1 a pa) (Rty2 a pb) [pb,a|Ps] (Bo a pa pb f).
-
-bo-params N Lno Ity1 Ity2 (prod A Sty1 Rty1) (prod _ _ Rty2) Ps R :- 
-  N1 is N + 1,
-  R = (fun A Sty1 a\ Bo a),
-  pi a\ sigma Ity1A Ity2A \
-    coq.mk-app Ity1 [a] Ity1A,
-    coq.mk-app Ity2 [a] Ity2A,
-      decl a A Sty1 => bo-params N1 Lno Ity1A Ity2A (Rty1 a) (Rty2 a) [a|Ps] (Bo a).
 
 func map-pi any -> list (pred).
 map-pi (x\ []) [] :- !.
@@ -198,24 +152,16 @@ mk-clause N Lno Ity1 Ity2 (prod _ _ T) Todo Map I M (pi x\ C x) CF :- !,
 mk-clause N Lno Ity1 Ity2 X Todo Map I M C CF :- whd1 X X1, !,
   mk-clause N Lno Ity1 Ity2 X1 Todo Map I M C CF.
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
+% A non mutual inductive is a block of one member, its functor being a fix
 namespace mutual {
 
 data spec.
 symb spec : inductive -> term -> term -> term -> term -> spec.
 
 func spec-of inductive -> spec.
-spec-of GR (spec GRR T T Arity Arity) :-
-  reali (global (indt GR)) (global (indt GRR)),
+spec-of GRR (spec GRR T T Arity Arity) :-
   T = global (indt GRR),
   coq.env.indt GRR _ _ _ Arity _ _.
-
-func spec-ind spec -> inductive.
-spec-ind (spec GRR _ _ _ _) GRR.
-
-func spec-arity1 spec -> term.
-spec-arity1 (spec _ _ _ A _) A.
 
 func spec-apply-type-param term, term, term, spec -> spec.
 spec-apply-type-param A P Q (spec GRR Ity1 Ity2 (prod _ _ F1) (prod _ _ F2))
@@ -233,248 +179,91 @@ spec-apply-param A (spec GRR Ity1 Ity2 (prod _ _ F1) (prod _ _ F2))
   coq.mk-app Ity2 [A] Ity2A.
 spec-apply-param _ _ _ :- stop "derive.param1_functor: mutual parameter mismatch".
 
-func functor-fix-ty term, term, term, int, list term -> term, int.
-functor-fix-ty (prod _ S1 T1) Ity1 Ity2 N Ps (prod `x` S1 Ty) M :- !,
+func fix-name spec -> name.
+fix-name (spec GRR _ _ _ _) N :-
+  coq.id->name {calc ({coq.gref->id (indt GRR)} ^ "_functor_rec")} N.
+
+func fix-ty spec -> term, int.
+fix-ty (spec _ Ity1 Ity2 Arity1 _) Ty Recno :-
+  fix-ty.aux Arity1 Ity1 Ity2 0 Ty Recno.
+
+func fix-ty.aux term, term, term, int -> term, int.
+fix-ty.aux (prod _ S1 T1) Ity1 Ity2 N (prod `x` S1 Ty) M :- !,
   pi x\ sigma Ity1x Ity2x\
     coq.mk-app Ity1 [x] Ity1x,
     coq.mk-app Ity2 [x] Ity2x,
     N1 is N + 1,
-    functor-fix-ty (T1 x) Ity1x Ity2x N1 Ps (Ty x) M.
-functor-fix-ty (sort _) Ity1 Ity2 N _ (prod `_` Ity1 _\ Ity2) N :- !.
-functor-fix-ty X Ity1 Ity2 N Ps Ty M :- whd1 X X1, !,
-  functor-fix-ty X1 Ity1 Ity2 N Ps Ty M.
-functor-fix-ty _ _ _ _ _ _ _ :- stop "derive.param1_functor: mutual indexed data types not supported".
-
-func fix-ty spec -> term, int.
-fix-ty (spec _ Ity1 Ity2 Arity1 _) Ty Recno :-
-  functor-fix-ty Arity1 Ity1 Ity2 0 [] Ty Recno.
+    fix-ty.aux (T1 x) Ity1x Ity2x N1 (Ty x) M.
+fix-ty.aux (sort _) Ity1 Ity2 N (prod `_` Ity1 _\ Ity2) N :- !.
+fix-ty.aux X Ity1 Ity2 N Ty M :- whd1 X X1, !,
+  fix-ty.aux X1 Ity1 Ity2 N Ty M.
+fix-ty.aux _ _ _ _ _ _ :- stop "derive.param1_functor: unexpected arity".
 
 func rec-clauses list spec, list term -> list (pred).
 rec-clauses [] [] [].
-rec-clauses [spec _ Ity1 Ity2 Arity1 _|SS] [F|FS] Clauses :-
+rec-clauses [spec _ Ity1 Ity2 Arity1 _|SS] [F|FS] [C,D|Rest] :-
   mk-rec-clause Arity1 Ity1 Ity2 F C,
   mk-rec-clause-app Arity1 Ity1 Ity2 F D,
-  rec-clauses SS FS Rest,
-  std.append [C,D] Rest Clauses.
+  rec-clauses SS FS Rest.
 
 func fix-body list term, spec -> term.
-fix-body Ps (spec _ Ity1 Ity2 Arity1 _ ) Body :-
-  std.assert! (bo-idx Arity1 Ity1 Ity2 0 Ps _ Body _) "derive.param1_functor: failed to build one mutual fix body".
+fix-body Ps (spec _ Ity1 Ity2 Arity1 _) Body :-
+  bo-idx Arity1 Ity1 Ity2 0 Ps _ Body _.
 
 func mfix-aux list term, list spec, list spec, list term -> mfix-block.
 mfix-aux Ps All [] RevF (mfix-bo Bodies) :- !,
   std.rev RevF Funs,
-  std.assert! (rec-clauses All Funs Clauses) "derive.param1_functor: failed to build mutual recursion clauses",
-  Clauses =!=> std.assert! (std.map All (fix-body Ps) Bodies) "derive.param1_functor: failed to build mutual fix bodies".
+  rec-clauses All Funs Clauses,
+  Clauses ==> std.map All (fix-body Ps) Bodies.
 mfix-aux Ps All [S|SS] RevF (mfix-ty N Recno Ty Rest) :-
-  S = spec GRR _ _ _ _,
-  ID is {coq.gref->id (indt GRR)} ^ "_functor_rec",
-  coq.id->name ID N,
-  std.assert! (fix-ty S Ty Recno) "derive.param1_functor: failed to build one mutual fix type",
-  @pi-decl N Ty f\ std.assert! (mfix-aux Ps All SS [f|RevF] (Rest f)) "derive.param1_functor: failed to build rest mutual fix block".
+  fix-name S N,
+  fix-ty S Ty Recno,
+  @pi-decl N Ty f\ mfix-aux Ps All SS [f|RevF] (Rest f).
 
-func mk-mfix list term, list spec, int -> term.
-mk-mfix Ps Specs Focus (mfix Focus Recno Block) :-
-  std.assert! (std.nth Focus Specs S) "derive.param1_functor: failed to select mutual spec",
-  std.assert! (fix-ty S _ Recno) "derive.param1_functor: failed to build mutual fix type",
-  std.assert! (mfix-aux Ps Specs Specs [] Block) "derive.param1_functor: failed to build mutual fix block".
-
-func param1-fix-ty term, term, term, term, int -> term, int.
-param1-fix-ty A PA Ity1 (prod N S T) K Ty Recno :- !,
-  Ty = prod N S (x\ Ty1 x),
-  pi x\ sigma Ity1x\
-    coq.mk-app Ity1 [x] Ity1x,
-    K1 is K + 1,
-    param1-fix-ty A PA Ity1x (T x) K1 (Ty1 x) Recno.
-param1-fix-ty A PA Ity1 (sort _) K Ty K :- !,
-  coq.safe-dest-app Ity1 HD [_A,_PA|Idxs],
-  Ty = prod `Hx` Ity1 (_\ prod `PB` {{ lp:A -> Type }} (PB\ prod `f` (Fty PB) (_\ Target PB))),
-  pi PB\
-    Fty PB = prod `z` A (z\ prod `_` (app [PA,z]) (_\ app [PB,z])),
-    coq.mk-app HD {std.append [A,PB] Idxs} (Target PB).
-param1-fix-ty _ _ _ _ _ _ _ :- stop "derive.param1_functor: mutual indexed data types not supported".
-
-func param1-ty spec -> term, int.
-param1-ty (spec _ Ity1 _ Arity _) Ty Recno :-
-  Arity = prod A TA (a\ prod P (TP a) (pa\ Rest a pa)), !,
-  Ty = prod A TA (a\ prod P (TP a) (pa\ TyRest a pa)),
-  @pi-decl A TA a\ @pi-decl P (TP a) pa\ sigma Ity1AP\
-    coq.mk-app Ity1 [a,pa] Ity1AP,
-    param1-fix-ty a pa Ity1AP (Rest a pa) 2 (TyRest a pa) Recno.
-
-func param1-rty term, term, list term, list term -> term.
-param1-rty ItyArgs _ Vs _ R :-
-  std.rev Vs [_|ArgsRev],
-  std.rev ArgsRev Args,
-  Args = [A,PA|Idxs],
-  coq.safe-dest-app ItyArgs HD _,
-  R = prod `PB` {{ lp:A -> Type }} (PB\ prod `f` (Fty PB) (_\ Target PB)),
-  pi PB\
-    Fty PB = prod `z` A (z\ prod `_` (app [PA,z]) (_\ app [PB,z])),
-    coq.mk-app HD {std.append [A,PB] Idxs} (Target PB).
-
-func param1-map-rec list spec, list term, term, term, term, term, term, term, term -> term.
-param1-map-rec [spec _ Ity _ _ _|_] [Rec|_] A PA PB F Src Tgt PX M :-
-  coq.safe-dest-app Src Ity [A,PA|Idxs],
-  coq.safe-dest-app Tgt Ity [A,PB|Idxs], !,
-  sigma RecIdx\
-    coq.mk-app Rec {std.append [A,PA] Idxs} RecIdx,
-    coq.mk-app RecIdx [PX,PB,F] M.
-param1-map-rec [_|SS] [_|Recs] A PA PB F Src Tgt PX M :-
-  param1-map-rec SS Recs A PA PB F Src Tgt PX M.
-
-func param1-map-arg list spec, list term, term, term, term, term, term, term, term -> term.
-param1-map-arg _ _ _ PA PB F (app [PA,X]) (app [PB,X]) PX M :- !,
-  coq.mk-app F [X,PX] M.
-param1-map-arg All Funs A PA PB F Src Tgt PX M :-
-  param1-map-rec All Funs A PA PB F Src Tgt PX M, !.
-param1-map-arg _ _ _ _ _ _ Src Tgt PX M :-
-  param1-functor-db Src Tgt Map,
-  coq.mk-app Map [PX] M.
-
-func param1-k-args-aux list spec, list term, term, term, term, term, term, list term, list term, term -> term.
-param1-k-args-aux All Funs A PA PB F K [X,PX|Args] [_,TPA|Types] (prod _ _ (x\ prod _ (TPB x) (px\ Ty x px))) R :-
-  not(same_term TPA (TPB X)),
-  param1-map-arg All Funs A PA PB F TPA (TPB X) PX MPX, !,
-  coq.mk-app K [X,MPX] KXPX,
-  param1-k-args-aux All Funs A PA PB F KXPX Args Types (Ty X MPX) R.
-param1-k-args-aux All Funs A PA PB F K [X,PX|Args] [_,_|Types] (prod _ _ (x\ prod _ _ (px\ Ty x px))) R :- !,
-  coq.mk-app K [X,PX] KXPX,
-  param1-k-args-aux All Funs A PA PB F KXPX Args Types (Ty X PX) R.
-param1-k-args-aux _ _ _ _ _ _ R [] [] _ R.
-
-func param1-k-args list spec, list term, term, term, list term, list term -> term.
-param1-k-args All Funs K _ Args Tys R :-
-  Args = [A,PA|RestArgs],
-  Tys = [_,_|RestTys],
-  R = fun `PB` {{ lp:A -> Type }} (PB\ fun `f` (Fty PB) (F\ Body PB F)),
-  @pi-decl `PB` {{ lp:A -> Type }} PB\ @pi-decl `f` (Fty PB) F\ sigma GR KT KAPB\
-    Fty PB = prod `z` A (z\ prod `_` (app [PA,z]) (_\ app [PB,z])),
-    coq.safe-dest-app K (global (indc GR)) _,
-    coq.env.typeof (indc GR) KTy,
-    coq.subst-prod [A,PB] KTy KT,
-    coq.mk-app K [A,PB] KAPB,
-    param1-k-args-aux All Funs A PA PB F KAPB RestArgs RestTys KT (Body PB F).
-
-func param1-body list spec, list term, spec -> term.
-param1-body All Funs (spec _ Ity1 _ Arity _) Body :-
-  Arity = prod A TA (a\ prod P (TP a) (pa\ Rest a pa)), !,
-  Body = fun A TA (a\ fun P (TP a) (pa\ BodyRest a pa)),
-  @pi-decl A TA a\ @pi-decl P (TP a) pa\ sigma Ity1AP\
-    coq.mk-app Ity1 [a,pa] Ity1AP,
-    param1-body-rest All Funs Ity1AP (Rest a pa) (BodyRest a pa).
-
-func param1-body-rest list spec, list term, term, term -> term.
-param1-body-rest All Funs Ity1 (prod N S T) (fun N S (x\ R x)) :- !,
-  @pi-decl N S x\ sigma Ity1x\
-    coq.mk-app Ity1 [x] Ity1x,
-    param1-body-rest All Funs Ity1x (T x) (R x).
-param1-body-rest All Funs Ity1 (sort _) (fun `Hx` Ity1 (Hx\ Match Hx)) :- !,
-  @pi-decl `Hx` Ity1 Hx\
-    coq.build-match Hx Ity1 (param1-rty Ity1) (param1-k-args All Funs) (Match Hx).
-
-func param1-mfix-aux list spec, list spec, list term -> mfix-block.
-param1-mfix-aux All [] RevF (mfix-bo Bodies) :- !,
-  std.rev RevF Funs,
-  std.map All (param1-body All Funs) Bodies.
-param1-mfix-aux All [S|SS] RevF (mfix-ty N Recno Ty Rest) :-
-  S = spec GRR _ _ _ _,
-  ID is {coq.gref->id (indt GRR)} ^ "_functor_rec",
-  coq.id->name ID N,
-  param1-ty S Ty Recno,
-  @pi-decl N Ty f\ param1-mfix-aux All SS [f|RevF] (Rest f).
-
-func param1-mk-mfix list spec, int -> term.
-param1-mk-mfix Specs Focus (mfix Focus Recno Block) :-
+func mk-fix list term, list spec, int -> term.
+mk-fix Ps [S] _ (fix N Recno Ty Bo) :- !,
+  fix-name S N,
+  fix-ty S Ty Recno,
+  @pi-decl N Ty f\ sigma Clauses\
+    rec-clauses [S] [f] Clauses,
+    Clauses ==> fix-body Ps S (Bo f).
+mk-fix Ps Specs Focus (mfix Focus Recno Block) :-
   std.nth Focus Specs S,
-  param1-ty S _ Recno,
-  param1-mfix-aux Specs Specs [] Block.
+  fix-ty S _ Recno,
+  mfix-aux Ps Specs Specs [] Block.
 
-func param1-apply-rest term, term, term, term, term -> term.
-param1-apply-rest Ity1 Fix (prod N S T) PB F (fun N S (x\ R x)) :- !,
-  @pi-decl N S x\ sigma Ity1x Fixx\
-    coq.mk-app Ity1 [x] Ity1x,
-    coq.mk-app Fix [x] Fixx,
-    param1-apply-rest Ity1x Fixx (T x) PB F (R x).
-param1-apply-rest Ity1 Fix (sort _) PB F (fun `Hx` Ity1 (Hx\ App Hx)) :- !,
-  pi Hx\ coq.mk-app Fix [Hx,PB,F] (App Hx).
-
-func body-param1 term, list spec, int -> term.
-body-param1 (prod A TA (a\ prod P (TP a) (pa\ Rest a pa))) Specs Focus R :-
-  R = fun A TA (a\ fun P (TP a) (pa\ fun P (TP a) (pb\ fun `f` (Fty a pa pb) (f\ Body a pa pb f)))),
-  @pi-decl A TA a\ @pi-decl P (TP a) pa\ @pi-decl P (TP a) pb\
-    Fty a pa pb = prod `z` a (z\ prod `_` (app [pa,z]) (_\ app [pb,z])),
-    @pi-decl `f` (Fty a pa pb) f\ sigma Fix SF Ity1AP FixAP\
-      std.assert! (param1-mk-mfix Specs Focus Fix) "derive.param1_functor: failed to build param1 mutual mfix",
-      std.assert! (std.nth Focus Specs SF) "derive.param1_functor: failed to select param1 mutual spec",
-      SF = spec _ Ity1 _ _ _,
-      std.assert! (coq.mk-app Ity1 [a,pa] Ity1AP) "derive.param1_functor: failed to apply param1 source type",
-      std.assert! (coq.mk-app Fix [a,pa] FixAP) "derive.param1_functor: failed to apply param1 mfix params",
-      std.assert! (param1-apply-rest Ity1AP FixAP (Rest a pa) pb f (Body a pa pb f)) "derive.param1_functor: failed to apply param1 mutual mfix".
-
-func params int, list spec, int -> term.
-params 2 Specs Focus R :-
-  std.nth Focus Specs S, spec-arity1 S Arity, Arity = prod _ TA _, coq.sort? TA, !,
-  std.assert! (body-param1 Arity Specs Focus R) "derive.param1_functor: failed to build param1 mutual body".
-params N Specs Focus R :- params-aux N Specs Focus [] R.
-
-func params-aux int, list spec, int, list term -> term.
-params-aux 0 Specs Focus Ps R :- !,
-  std.assert! (mk-mfix Ps Specs Focus R) "derive.param1_functor: failed to build mutual mfix".
-params-aux N ([S|_] as Specs) Focus Ps R :- N > 0,
-  spec-arity1 S {{ forall (a : lp:T1) (p : a -> Type), _ }}, whd T1 [] {{ Type }} [], !,
+% Takes a mapping function for each type parameter, then does the fixpoint
+func params int, list spec, int, list term -> term.
+params 0 Specs Focus Ps R :- !,
+  mk-fix Ps Specs Focus R.
+params N ([S|_] as Specs) Focus Ps R :- N > 0,
+  S = spec _ _ _ {{ forall (a : lp:T1) (p : a -> Type), _ }} _, whd T1 [] {{ Type }} [], !,
   M is N - 2,
   pi a b f\ mk-map-ty a {{ lp:a -> Type }} b {{ lp:b -> Type }} f (FAB a b) _ (Clause a b f),
   R = {{ fun (a : Type) (pa pb : a -> Type) (f : forall x : a, pa x -> pb x) => lp:(Bo a pa pb f) }},
-  pi a pa pb f\
-    sigma Specs1\
-      std.assert! (std.map Specs (spec-apply-type-param a pa pb) Specs1) "derive.param1_functor: failed to apply mutual type parameters",
-      Clause pa pb f =>
-      decl a `a` {{ Type }} =>
-      decl pa `pa` {{ lp:a -> Type }} =>
-      decl pb `pb` {{ lp:a -> Type }} =>
-      decl f `f` (FAB pa pb) =>
-        std.assert! (params-aux M Specs1 Focus [pb,a|Ps] (Bo a pa pb f)) "derive.param1_functor: failed after mutual type parameters".
-params-aux N ([S|_] as Specs) Focus Ps R :- N > 0, !,
-  spec-arity1 S (prod A TA _),
+  pi a pa pb f\ sigma Specs1\
+    std.map Specs (spec-apply-type-param a pa pb) Specs1,
+    Clause pa pb f ==>
+    decl a `a` {{ Type }} ==>
+    decl pa `pa` {{ lp:a -> Type }} ==>
+    decl pb `pb` {{ lp:a -> Type }} ==>
+    decl f `f` (FAB pa pb) ==>
+      params M Specs1 Focus [pb,a|Ps] (Bo a pa pb f).
+params N ([spec _ _ _ (prod A TA _) _|_] as Specs) Focus Ps R :- N > 0, !,
   M is N - 1,
   R = (fun A TA a\ Bo a),
-  @pi-decl A TA a\
-    sigma Specs1\
-      std.map Specs (spec-apply-param a) Specs1,
-      params-aux M Specs1 Focus [a|Ps] (Bo a).
-params-aux _ _ _ _ _ :- stop "derive.param1_functor: wrong mutual shape".
-
-func params-ty int, spec -> term.
-params-ty 0 S Ty :- !,
-  fix-ty S Ty _.
-params-ty N S Ty :- N > 0,
-  spec-arity1 S (prod A TA a\ prod P (TP a) _), coq.sort? TA, !,
-  M is N - 2,
-  Ty = prod A TA (a\ prod P (TP a) (pa\ prod P (TP a) (pb\ prod `f` (Fty a pa pb) (f\ Rest a pa pb f)))),
-  @pi-decl A TA a\ @pi-decl P (TP a) pa\ @pi-decl P (TP a) pb\
-    Fty a pa pb = prod `x` a (x\ prod `_` (app [pa, x]) (_\ app [pb, x])),
-    @pi-decl `f` (Fty a pa pb) f\
-      sigma S1\
-        spec-apply-type-param a pa pb S S1,
-        params-ty M S1 (Rest a pa pb f).
-params-ty N S Ty :- N > 0, !,
-  spec-arity1 S (prod A TA _),
-  M is N - 1,
-  Ty = prod A TA (a\ Rest a),
-  @pi-decl A TA a\
-    sigma S1\
-      spec-apply-param a S S1,
-      params-ty M S1 (Rest a).
-params-ty _ _ _ :- stop "derive.param1_functor: wrong mutual shape".
+  @pi-decl A TA a\ sigma Specs1\
+    std.map Specs (spec-apply-param a) Specs1,
+    params M Specs1 Focus [a|Ps] (Bo a).
+params _ _ _ _ _ :- stop "derive.param1_functor: unexpected arity of a parameter".
 
 func add-consts list spec, list spec, string, int, int -> list (pred).
 add-consts _ [] _ _ _ [].
 add-consts All [S|SS] Suffix Lno Focus [Clause1, Clause2|CS] :- std.do! [
   S = spec GRR T T Arity _,
   Name is {coq.gref->id (indt GRR)} ^ Suffix,
-  std.assert! (params Lno All Focus R) "derive.param1_functor: failed to generate mutual term",
-  std.assert-ok! (coq.typecheck R Rty) "derive.param1_functor generates illtyped mutual term",
+  params Lno All Focus [] R,
+  std.assert-ok! (coq.typecheck R Rty) "derive.param1_functor generates illtyped term",
   coq.env.add-const Name R Rty @transparent! Funct,
   mk-clause 0 Lno T T Arity [] (global (const Funct)) GRR [] Clause1 Clause2,
   std.forall [Clause1,Clause2] (x\coq.elpi.accumulate _ "derive.param1.functor.db" (clause _ _ x)),
@@ -483,43 +272,23 @@ add-consts All [S|SS] Suffix Lno Focus [Clause1, Clause2|CS] :- std.do! [
 ].
 
 func main list inductive, string -> list (pred).
-main GRS Suffix C :- std.do! [
-  std.map GRS spec-of Specs,
-  Specs = [First|_],
-  spec-ind First FirstGRR,
-  coq.env.indt FirstGRR _ LnoIs Luno _ _ _,
-  assert! (LnoIs = Luno) "derive.param1.functor: Non-uniform parameters not supported",
-  paramX.translated-lno GRS FirstGRR Lno,
+main GRRS Suffix C :- std.do! [
+  std.map GRRS spec-of Specs,
+  GRRS = [GRR|_],
+  coq.env.indt GRR IsInd Lno Luno _ _ _,
+  assert! (IsInd = tt) "derive.param1.functor: Coinductive types are not supported",
+  assert! (Lno = Luno) "derive.param1.functor: Non-uniform parameters not supported",
   add-consts Specs Specs Suffix Lno 0 C
 ].
 
 }
 
-func main1 gref, gref, string -> list (pred).
-main1 _ (indt GR) Suffix C :- do! [
-  coq.env.indt GR _Ind Lno Luno Arity _ _,
-  assert! (Lno = Luno) "derive.param1.functor: Non-uniform parameters not supported",
-
-  % generate map and add to the env
-  T = global (indt GR),
-  bo-params 0 Lno T T Arity Arity [] R,
-  std.assert-ok! (coq.typecheck R Rty) "derive.param1_functor generates illtyped term",
-
-  Name is {coq.gref->id (indt GR)} ^ Suffix,
-  coq.env.add-const Name R Rty @transparent! Funct,
-
-  % generate clause and add to the db
-   mk-clause 0 Lno T T Arity [] (global (const Funct)) GR [] Clause1 Clause2,
-  C = [Clause1, Clause2],
-  std.forall C (x\coq.elpi.accumulate _ "derive.param1.functor.db" (clause _ _ x)),
-].
-
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% the translation of a mutual block is a mutual block, its members in the
+% same order
 func main gref, gref, string -> list (pred).
-main (indt I) _IsGR Suffix C :- coq.mutual? I, !,
-  coq.mutual.members I TS,
-  mutual.main TS Suffix C.
-main GR IsGR Suffix C :-
-  derive.param1.functor.main1 GR IsGR Suffix C.
+main _ (indt IsGR) Suffix C :-
+  coq.mutual.members IsGR GRRS,
+  mutual.main GRRS Suffix C.
 
 }
