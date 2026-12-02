@@ -1153,15 +1153,15 @@ End ParametrizedMutualLensLawsExpected.
 
 Module Type ParametrizedMutualParam1Expected.
   Include ParametrizedMutualBase.
-  Universe is_ptree_u0 is_ptree_u1 is_ptree_u2 is_ptree_u3 is_ptree_u4 is_ptree_u5 is_ptree_u6.
-  Inductive is_ptree : forall A : Type, (A -> Type@{is_ptree_u0}) -> ptree A -> Type@{is_ptree_u1} :=
-  | is_pnode : forall A (PA : A -> Type@{is_ptree_u2}) (x : A), PA x ->
-      forall f : pforest A, is_pforest A PA f -> is_ptree A PA (@pnode A x f)
-  with is_pforest : forall A : Type, (A -> Type@{is_ptree_u3}) -> pforest A -> Type@{is_ptree_u4} :=
-  | is_pempty : forall A (PA : A -> Type@{is_ptree_u5}), is_pforest A PA (@pempty A)
-  | is_pcons : forall A (PA : A -> Type@{is_ptree_u6}) (t : ptree A), is_ptree A PA t ->
-      forall f : pforest A, is_pforest A PA f ->
-      is_pforest A PA (@pcons A t f).
+  Universe is_ptree_u0 is_ptree_u1 is_ptree_u4.
+  Inductive is_ptree (A : Type) (PA : A -> Type@{is_ptree_u0}) : ptree A -> Type@{is_ptree_u1} :=
+  | is_pnode : forall (x : A), PA x ->
+      forall f : pforest A, is_pforest f -> is_ptree (@pnode A x f)
+  with is_pforest (A : Type) (PA : A -> Type@{is_ptree_u0}) : pforest A -> Type@{is_ptree_u4} :=
+  | is_pempty : is_pforest (@pempty A)
+  | is_pcons : forall (t : ptree A), is_ptree t ->
+      forall f : pforest A, is_pforest f ->
+      is_pforest (@pcons A t f).
   Definition reali_is_ptree : param1.reali_db ptree
          is_ptree :=
   @param1.store_reali _ _ ptree is_ptree.
@@ -1256,215 +1256,279 @@ Module Type ParametrizedMutualParam1FunctorExpected.
   Definition is_ptree_functor : forall (A : Type) (PA PB : A -> Type),
        (forall x : A, PA x -> PB x) ->
        forall x : ptree A, is_ptree A PA x -> is_ptree A PB x :=
-  fun (A : Type) (PA PB : A -> Type) (f : forall x : A, PA x -> PB x)
-      (x : ptree A) (H : is_ptree A PA x) =>
-  (fix is_ptree_functor_rec (A0 : Type) (PA0 : A0 -> Type)
-       (x : ptree A0) (Hx : is_ptree A0 PA0 x) {struct Hx} :
-       forall PB0 : A0 -> Type,
-       (forall x : A0, PA0 x -> PB0 x) -> is_ptree A0 PB0 x :=
-     match Hx in is_ptree A1 PA1 x0 return
-       forall PB1 : A1 -> Type,
-       (forall x : A1, PA1 x -> PB1 x) -> is_ptree A1 PB1 x0 with
-     | is_pnode A1 PA1 x0 Px p Pf =>
-         fun PB1 f1 => is_pnode A1 PB1 x0 (f1 x0 Px) p
-           (is_pforest_functor_rec A1 PA1 p Pf PB1 f1)
-     end
-   with is_pforest_functor_rec (A0 : Type) (PA0 : A0 -> Type)
-       (x : pforest A0) (Hx : is_pforest A0 PA0 x) {struct Hx} :
-       forall PB0 : A0 -> Type,
-       (forall x : A0, PA0 x -> PB0 x) -> is_pforest A0 PB0 x :=
-     match Hx in is_pforest A1 PA1 x0 return
-       forall PB1 : A1 -> Type,
-       (forall x : A1, PA1 x -> PB1 x) -> is_pforest A1 PB1 x0 with
-     | is_pempty A1 PA1 => fun PB1 _ => is_pempty A1 PB1
-     | is_pcons A1 PA1 t Pt p Pf =>
-         fun PB1 f1 => is_pcons A1 PB1 t
-           (is_ptree_functor_rec A1 PA1 t Pt PB1 f1) p
-           (is_pforest_functor_rec A1 PA1 p Pf PB1 f1)
-     end
-   for is_ptree_functor_rec) A PA x H PB f.
+fun (a : Type) (pa pb : a -> Type) (f : forall x : a, pa x -> pb x) =>
+fix is_ptree_functor_rec (x : ptree a) (x0 : is_ptree a pa x) {struct x0} : is_ptree a pb x :=
+  match x0 in is_ptree _ _ s1 return is_ptree a pb s1 with
+  | is_pnode _ _ x1 Px f0 Pf => is_pnode a pb x1 (f x1 Px) f0 (is_pforest_functor_rec f0 Pf)
+  end
+with is_pforest_functor_rec (x : pforest a) (x0 : is_pforest a pa x) {struct x0} : is_pforest a pb x :=
+  match x0 in is_pforest _ _ s1 return is_pforest a pb s1 with
+  | is_pempty _ _ => is_pempty a pb
+  | is_pcons _ _ t Pt f0 Pf => is_pcons a pb t (is_ptree_functor_rec t Pt) f0 (is_pforest_functor_rec f0 Pf)
+  end
+for
+is_ptree_functor_rec.
   Definition is_pforest_functor : forall (A : Type) (PA PB : A -> Type),
        (forall x : A, PA x -> PB x) ->
        forall x : pforest A, is_pforest A PA x -> is_pforest A PB x :=
-  fun (A : Type) (PA PB : A -> Type) (f : forall x : A, PA x -> PB x)
-      (x : pforest A) (H : is_pforest A PA x) =>
-  (fix is_ptree_functor_rec (A0 : Type) (PA0 : A0 -> Type)
-       (x : ptree A0) (Hx : is_ptree A0 PA0 x) {struct Hx} :
-       forall PB0 : A0 -> Type,
-       (forall x : A0, PA0 x -> PB0 x) -> is_ptree A0 PB0 x :=
-     match Hx in is_ptree A1 PA1 x0 return
-       forall PB1 : A1 -> Type,
-       (forall x : A1, PA1 x -> PB1 x) -> is_ptree A1 PB1 x0 with
-     | is_pnode A1 PA1 x0 Px p Pf =>
-         fun PB1 f1 => is_pnode A1 PB1 x0 (f1 x0 Px) p
-           (is_pforest_functor_rec A1 PA1 p Pf PB1 f1)
-     end
-   with is_pforest_functor_rec (A0 : Type) (PA0 : A0 -> Type)
-       (x : pforest A0) (Hx : is_pforest A0 PA0 x) {struct Hx} :
-       forall PB0 : A0 -> Type,
-       (forall x : A0, PA0 x -> PB0 x) -> is_pforest A0 PB0 x :=
-     match Hx in is_pforest A1 PA1 x0 return
-       forall PB1 : A1 -> Type,
-       (forall x : A1, PA1 x -> PB1 x) -> is_pforest A1 PB1 x0 with
-     | is_pempty A1 PA1 => fun PB1 _ => is_pempty A1 PB1
-     | is_pcons A1 PA1 t Pt p Pf =>
-         fun PB1 f1 => is_pcons A1 PB1 t
-           (is_ptree_functor_rec A1 PA1 t Pt PB1 f1) p
-           (is_pforest_functor_rec A1 PA1 p Pf PB1 f1)
-     end
-   for is_pforest_functor_rec) A PA x H PB f.
+fun (a : Type) (pa pb : a -> Type) (f : forall x : a, pa x -> pb x) =>
+fix is_ptree_functor_rec (x : ptree a) (x0 : is_ptree a pa x) {struct x0} : is_ptree a pb x :=
+  match x0 in is_ptree _ _ s1 return is_ptree a pb s1 with
+  | is_pnode _ _ x1 Px f0 Pf => is_pnode a pb x1 (f x1 Px) f0 (is_pforest_functor_rec f0 Pf)
+  end
+with is_pforest_functor_rec (x : pforest a) (x0 : is_pforest a pa x) {struct x0} : is_pforest a pb x :=
+  match x0 in is_pforest _ _ s1 return is_pforest a pb s1 with
+  | is_pempty _ _ => is_pempty a pb
+  | is_pcons _ _ t Pt f0 Pf => is_pcons a pb t (is_ptree_functor_rec t Pt) f0 (is_pforest_functor_rec f0 Pf)
+  end
+for
+is_pforest_functor_rec.
 End ParametrizedMutualParam1FunctorExpected.
 
 Module Type ParametrizedMutualParam1TrivialExpected.
   Include ParametrizedMutualParam1CongrExpected.
-  Definition is_ptree_inhab : forall (A : Type) (PA : A -> Type),
-       param1.trivial A PA -> forall x : ptree A, is_ptree A PA x :=
-  fun (A : Type) (PA : A -> Type) (HPA : param1.trivial A PA)
-      (x : ptree A) =>
-  (fix is_ptree_inhab_rec (A0 : Type) (x : ptree A0) {struct x} :
-       forall PA0 : A0 -> Type, param1.trivial A0 PA0 -> is_ptree A0 PA0 x :=
-     match x return forall PA1 : A0 -> Type,
-       param1.trivial A0 PA1 -> is_ptree A0 PA1 x with
-     | pnode _ x0 f => fun PA1 HPA1 =>
-         is_pnode A0 PA1 x0 (param1.trivial_full A0 PA1 HPA1 x0) f
-           (is_pforest_inhab_rec A0 f PA1 HPA1)
-     end
-   with is_pforest_inhab_rec (A0 : Type) (x : pforest A0) {struct x} :
-       forall PA0 : A0 -> Type, param1.trivial A0 PA0 -> is_pforest A0 PA0 x :=
-     match x return forall PA1 : A0 -> Type,
-       param1.trivial A0 PA1 -> is_pforest A0 PA1 x with
-     | pempty _ => fun PA1 _ => is_pempty A0 PA1
-     | pcons _ t f => fun PA1 HPA1 =>
-         is_pcons A0 PA1 t (is_ptree_inhab_rec A0 t PA1 HPA1) f
-           (is_pforest_inhab_rec A0 f PA1 HPA1)
-     end
-   for is_ptree_inhab_rec) A x PA HPA.
-  Definition is_pforest_inhab : forall (A : Type) (PA : A -> Type),
-       param1.trivial A PA -> forall x : pforest A, is_pforest A PA x :=
-  fun (A : Type) (PA : A -> Type) (HPA : param1.trivial A PA)
-      (x : pforest A) =>
-  (fix is_ptree_inhab_rec (A0 : Type) (x : ptree A0) {struct x} :
-       forall PA0 : A0 -> Type, param1.trivial A0 PA0 -> is_ptree A0 PA0 x :=
-     match x return forall PA1 : A0 -> Type,
-       param1.trivial A0 PA1 -> is_ptree A0 PA1 x with
-     | pnode _ x0 f => fun PA1 HPA1 =>
-         is_pnode A0 PA1 x0 (param1.trivial_full A0 PA1 HPA1 x0) f
-           (is_pforest_inhab_rec A0 f PA1 HPA1)
-     end
-   with is_pforest_inhab_rec (A0 : Type) (x : pforest A0) {struct x} :
-       forall PA0 : A0 -> Type, param1.trivial A0 PA0 -> is_pforest A0 PA0 x :=
-     match x return forall PA1 : A0 -> Type,
-       param1.trivial A0 PA1 -> is_pforest A0 PA1 x with
-     | pempty _ => fun PA1 _ => is_pempty A0 PA1
-     | pcons _ t f => fun PA1 HPA1 =>
-         is_pcons A0 PA1 t (is_ptree_inhab_rec A0 t PA1 HPA1) f
-           (is_pforest_inhab_rec A0 f PA1 HPA1)
-     end
-   for is_pforest_inhab_rec) A x PA HPA.
+  Definition is_ptree_inhab : forall (A : Type) (PA : A -> Type), param1.full A PA -> forall x : ptree A, is_ptree A PA x :=
+fun (A : Type) (PA : A -> Type) (H : full A PA) =>
+fix is_ptree_inhab_rec (x : ptree A) : is_ptree A PA x :=
+  match x as i return is_ptree A PA i with
+  | pnode _ x0 f => is_pnode A PA x0 (H x0) f (is_pforest_inhab_rec f)
+  end
+with is_pforest_inhab_rec (x : pforest A) : is_pforest A PA x :=
+  match x as i return is_pforest A PA i with
+  | pempty _ => is_pempty A PA
+  | pcons _ t f => is_pcons A PA t (is_ptree_inhab_rec t) f (is_pforest_inhab_rec f)
+  end
+for
+is_ptree_inhab_rec.
+  Definition is_pforest_inhab : forall (A : Type) (PA : A -> Type), param1.full A PA -> forall x : pforest A, is_pforest A PA x :=
+fun (A : Type) (PA : A -> Type) (H : full A PA) =>
+fix is_ptree_inhab_rec (x : ptree A) : is_ptree A PA x :=
+  match x as i return is_ptree A PA i with
+  | pnode _ x0 f => is_pnode A PA x0 (H x0) f (is_pforest_inhab_rec f)
+  end
+with is_pforest_inhab_rec (x : pforest A) : is_pforest A PA x :=
+  match x as i return is_pforest A PA i with
+  | pempty _ => is_pempty A PA
+  | pcons _ t f => is_pcons A PA t (is_ptree_inhab_rec t) f (is_pforest_inhab_rec f)
+  end
+for
+is_pforest_inhab_rec.
   Definition is_ptree_trivial : forall (A : Type) (PA : A -> Type),
-       param1.trivial A PA ->
-       forall x : ptree A,
-       {u : is_ptree A PA x & forall v : is_ptree A PA x, u = v} :=
-  fun (A : Type) (PA : A -> Type) (HPA : param1.trivial A PA) (x : ptree A) =>
-    param1.contracts (ptree A) (is_ptree A PA) x (is_ptree_inhab A PA HPA x)
-      ((fix is_ptree_trivial_rec (A0 : Type) (PA0 : A0 -> Type)
-            (HPA0 : param1.trivial A0 PA0) (x0 : ptree A0)
-            (y : is_ptree A0 PA0 x0) {struct y} :
-            is_ptree_inhab A0 PA0 HPA0 x0 = y :=
-          match y in is_ptree A1 PA1 x1 return
-            forall HPA1 : param1.trivial A1 PA1,
-            is_ptree_inhab A1 PA1 HPA1 x1 = y with
-          | is_pnode A1 PA1 x1 Px f Pf =>
-              fun HPA1 =>
-              match param1.trivial_uniq A1 PA1 HPA1 x1 Px in _ = Px' return
-                is_pnode A1 PA1 x1 (param1.trivial_full A1 PA1 HPA1 x1) f
-                  (is_pforest_inhab A1 PA1 HPA1 f) =
-                is_pnode A1 PA1 x1 Px' f Pf with
-              | eq_refl =>
-                  match is_pforest_trivial_rec A1 PA1 HPA1 f Pf in _ = Pf' return
-                    is_pnode A1 PA1 x1 (param1.trivial_full A1 PA1 HPA1 x1) f
-                      (is_pforest_inhab A1 PA1 HPA1 f) =
-                    is_pnode A1 PA1 x1 (param1.trivial_full A1 PA1 HPA1 x1) f Pf' with
-                  | eq_refl => eq_refl
-                  end
+       param1.trivial A PA -> forall x : ptree A, {u : is_ptree A PA x & forall v : is_ptree A PA x, u = v} :=
+fun (A : Type) (PA : A -> Type) (H : trivial A PA) (x : ptree A) =>
+contracts (ptree A) (is_ptree A PA) x (is_ptree_inhab A PA (trivial_full A PA H) x)
+  ((fix is_ptree_trivial_rec (x0 : ptree A) (y : is_ptree A PA x0) {struct y} :
+        is_ptree_inhab A PA (trivial_full A PA H) x0 = y :=
+      match y as i in is_ptree _ _ s1 return is_ptree_inhab A PA (trivial_full A PA H) s1 = i with
+      | is_pnode _ _ x1 Px f Pf =>
+          match
+            trivial_uniq (pforest A) (is_pforest A PA)
+              (fun x2 : pforest A =>
+               contracts (pforest A) (is_pforest A PA) x2 (is_pforest_inhab A PA (trivial_full A PA H) x2)
+                 (is_pforest_trivial_rec x2))
+              f Pf
+            in _ = H0
+            return
+              is_pnode A PA x1 (trivial_full A PA H x1) f
+                (trivial_full (pforest A) (is_pforest A PA)
+                   (fun x2 : pforest A =>
+                    contracts (pforest A) (is_pforest A PA) x2
+                      (is_pforest_inhab A PA (trivial_full A PA H) x2) (is_pforest_trivial_rec x2))
+                   f) =
+              is_pnode A PA x1 Px f H0
+          with
+          | eq_refl =>
+              match
+                trivial_uniq A PA H x1 Px in _ = H0
+                return
+                  is_pnode A PA x1 (trivial_full A PA H x1) f
+                    (trivial_full (pforest A) (is_pforest A PA)
+                       (fun x2 : pforest A =>
+                        contracts (pforest A) (is_pforest A PA) x2
+                          (is_pforest_inhab A PA (trivial_full A PA H) x2) (is_pforest_trivial_rec x2))
+                       f) =
+                  is_pnode A PA x1 H0 f
+                    (trivial_full (pforest A) (is_pforest A PA)
+                       (fun x2 : pforest A =>
+                        contracts (pforest A) (is_pforest A PA) x2
+                          (is_pforest_inhab A PA (trivial_full A PA H) x2) (is_pforest_trivial_rec x2))
+                       f)
+              with
+              | eq_refl => eq_refl
               end
-          end HPA0
-        with is_pforest_trivial_rec (A0 : Type) (PA0 : A0 -> Type)
-            (HPA0 : param1.trivial A0 PA0) (x0 : pforest A0)
-            (y : is_pforest A0 PA0 x0) {struct y} :
-            is_pforest_inhab A0 PA0 HPA0 x0 = y :=
-          match y in is_pforest A1 PA1 x1 return
-            forall HPA1 : param1.trivial A1 PA1,
-            is_pforest_inhab A1 PA1 HPA1 x1 = y with
-          | is_pempty A1 PA1 => fun _ => eq_refl
-          | is_pcons A1 PA1 t Pt f Pf =>
-              fun HPA1 =>
-              match is_ptree_trivial_rec A1 PA1 HPA1 t Pt in _ = Pt' return
-                is_pcons A1 PA1 t (is_ptree_inhab A1 PA1 HPA1 t) f
-                  (is_pforest_inhab A1 PA1 HPA1 f) =
-                is_pcons A1 PA1 t Pt' f Pf with
-              | eq_refl =>
-                  match is_pforest_trivial_rec A1 PA1 HPA1 f Pf in _ = Pf' return
-                    is_pcons A1 PA1 t (is_ptree_inhab A1 PA1 HPA1 t) f
-                      (is_pforest_inhab A1 PA1 HPA1 f) =
-                    is_pcons A1 PA1 t (is_ptree_inhab A1 PA1 HPA1 t) f Pf' with
-                  | eq_refl => eq_refl
-                  end
+          end
+      end
+    with is_pforest_trivial_rec (x0 : pforest A) (y : is_pforest A PA x0) {struct y} :
+        is_pforest_inhab A PA (trivial_full A PA H) x0 = y :=
+      match y as i in is_pforest _ _ s1 return is_pforest_inhab A PA (trivial_full A PA H) s1 = i with
+      | is_pempty _ _ => eq_refl
+      | is_pcons _ _ t Pt f Pf =>
+          match
+            trivial_uniq (pforest A) (is_pforest A PA)
+              (fun x1 : pforest A =>
+               contracts (pforest A) (is_pforest A PA) x1 (is_pforest_inhab A PA (trivial_full A PA H) x1)
+                 (is_pforest_trivial_rec x1))
+              f Pf
+            in _ = H0
+            return
+              is_pcons A PA t
+                (trivial_full (ptree A) (is_ptree A PA)
+                   (fun elpi_ctx_entry_11_ : ptree A =>
+                    contracts (ptree A) (is_ptree A PA) elpi_ctx_entry_11_
+                      (is_ptree_inhab A PA (trivial_full A PA H) elpi_ctx_entry_11_)
+                      (is_ptree_trivial_rec elpi_ctx_entry_11_))
+                   t)
+                f
+                (trivial_full (pforest A) (is_pforest A PA)
+                   (fun x1 : pforest A =>
+                    contracts (pforest A) (is_pforest A PA) x1
+                      (is_pforest_inhab A PA (trivial_full A PA H) x1) (is_pforest_trivial_rec x1))
+                   f) =
+              is_pcons A PA t Pt f H0
+          with
+          | eq_refl =>
+              match
+                trivial_uniq (ptree A) (is_ptree A PA)
+                  (fun x1 : ptree A =>
+                   contracts (ptree A) (is_ptree A PA) x1 (is_ptree_inhab A PA (trivial_full A PA H) x1)
+                     (is_ptree_trivial_rec x1))
+                  t Pt
+                in _ = H0
+                return
+                  is_pcons A PA t
+                    (trivial_full (ptree A) (is_ptree A PA)
+                       (fun elpi_ctx_entry_11_ : ptree A =>
+                        contracts (ptree A) (is_ptree A PA) elpi_ctx_entry_11_
+                          (is_ptree_inhab A PA (trivial_full A PA H) elpi_ctx_entry_11_)
+                          (is_ptree_trivial_rec elpi_ctx_entry_11_))
+                       t)
+                    f
+                    (trivial_full (pforest A) (is_pforest A PA)
+                       (fun x1 : pforest A =>
+                        contracts (pforest A) (is_pforest A PA) x1
+                          (is_pforest_inhab A PA (trivial_full A PA H) x1) (is_pforest_trivial_rec x1))
+                       f) =
+                  is_pcons A PA t H0 f
+                    (trivial_full (pforest A) (is_pforest A PA)
+                       (fun x1 : pforest A =>
+                        contracts (pforest A) (is_pforest A PA) x1
+                          (is_pforest_inhab A PA (trivial_full A PA H) x1) (is_pforest_trivial_rec x1))
+                       f)
+              with
+              | eq_refl => eq_refl
               end
-          end HPA0
-        for is_ptree_trivial_rec) A PA HPA x).
+          end
+      end
+    for
+    is_ptree_trivial_rec) x).
   Definition is_pforest_trivial : forall (A : Type) (PA : A -> Type),
-       param1.trivial A PA ->
-       forall x : pforest A,
-       {u : is_pforest A PA x & forall v : is_pforest A PA x, u = v} :=
-  fun (A : Type) (PA : A -> Type) (HPA : param1.trivial A PA) (x : pforest A) =>
-    param1.contracts (pforest A) (is_pforest A PA) x (is_pforest_inhab A PA HPA x)
-      ((fix is_ptree_trivial_rec (A0 : Type) (PA0 : A0 -> Type)
-            (HPA0 : param1.trivial A0 PA0) (x0 : ptree A0)
-            (y : is_ptree A0 PA0 x0) {struct y} :
-            is_ptree_inhab A0 PA0 HPA0 x0 = y :=
-          match y in is_ptree A1 PA1 x1 return
-            forall HPA1 : param1.trivial A1 PA1,
-            is_ptree_inhab A1 PA1 HPA1 x1 = y with
-          | is_pnode A1 PA1 x1 Px f Pf =>
-              fun HPA1 =>
-              match param1.trivial_uniq A1 PA1 HPA1 x1 Px in _ = Px' return
-                is_pnode A1 PA1 x1 (param1.trivial_full A1 PA1 HPA1 x1) f
-                  (is_pforest_inhab A1 PA1 HPA1 f) =
-                is_pnode A1 PA1 x1 Px' f Pf with
-              | eq_refl =>
-                  match is_pforest_trivial_rec A1 PA1 HPA1 f Pf in _ = Pf' return
-                    is_pnode A1 PA1 x1 (param1.trivial_full A1 PA1 HPA1 x1) f
-                      (is_pforest_inhab A1 PA1 HPA1 f) =
-                    is_pnode A1 PA1 x1 (param1.trivial_full A1 PA1 HPA1 x1) f Pf' with
-                  | eq_refl => eq_refl
-                  end
+       param1.trivial A PA -> forall x : pforest A, {u : is_pforest A PA x & forall v : is_pforest A PA x, u = v} :=
+fun (A : Type) (PA : A -> Type) (H : trivial A PA) (x : pforest A) =>
+contracts (pforest A) (is_pforest A PA) x (is_pforest_inhab A PA (trivial_full A PA H) x)
+  ((fix is_ptree_trivial_rec (x0 : ptree A) (y : is_ptree A PA x0) {struct y} :
+        is_ptree_inhab A PA (trivial_full A PA H) x0 = y :=
+      match y as i in is_ptree _ _ s1 return is_ptree_inhab A PA (trivial_full A PA H) s1 = i with
+      | is_pnode _ _ x1 Px f Pf =>
+          match
+            trivial_uniq (pforest A) (is_pforest A PA)
+              (fun x2 : pforest A =>
+               contracts (pforest A) (is_pforest A PA) x2 (is_pforest_inhab A PA (trivial_full A PA H) x2)
+                 (is_pforest_trivial_rec x2))
+              f Pf
+            in _ = H0
+            return
+              is_pnode A PA x1 (trivial_full A PA H x1) f
+                (trivial_full (pforest A) (is_pforest A PA)
+                   (fun x2 : pforest A =>
+                    contracts (pforest A) (is_pforest A PA) x2
+                      (is_pforest_inhab A PA (trivial_full A PA H) x2) (is_pforest_trivial_rec x2))
+                   f) =
+              is_pnode A PA x1 Px f H0
+          with
+          | eq_refl =>
+              match
+                trivial_uniq A PA H x1 Px in _ = H0
+                return
+                  is_pnode A PA x1 (trivial_full A PA H x1) f
+                    (trivial_full (pforest A) (is_pforest A PA)
+                       (fun x2 : pforest A =>
+                        contracts (pforest A) (is_pforest A PA) x2
+                          (is_pforest_inhab A PA (trivial_full A PA H) x2) (is_pforest_trivial_rec x2))
+                       f) =
+                  is_pnode A PA x1 H0 f
+                    (trivial_full (pforest A) (is_pforest A PA)
+                       (fun x2 : pforest A =>
+                        contracts (pforest A) (is_pforest A PA) x2
+                          (is_pforest_inhab A PA (trivial_full A PA H) x2) (is_pforest_trivial_rec x2))
+                       f)
+              with
+              | eq_refl => eq_refl
               end
-          end HPA0
-        with is_pforest_trivial_rec (A0 : Type) (PA0 : A0 -> Type)
-            (HPA0 : param1.trivial A0 PA0) (x0 : pforest A0)
-            (y : is_pforest A0 PA0 x0) {struct y} :
-            is_pforest_inhab A0 PA0 HPA0 x0 = y :=
-          match y in is_pforest A1 PA1 x1 return
-            forall HPA1 : param1.trivial A1 PA1,
-            is_pforest_inhab A1 PA1 HPA1 x1 = y with
-          | is_pempty A1 PA1 => fun _ => eq_refl
-          | is_pcons A1 PA1 t Pt f Pf =>
-              fun HPA1 =>
-              match is_ptree_trivial_rec A1 PA1 HPA1 t Pt in _ = Pt' return
-                is_pcons A1 PA1 t (is_ptree_inhab A1 PA1 HPA1 t) f
-                  (is_pforest_inhab A1 PA1 HPA1 f) =
-                is_pcons A1 PA1 t Pt' f Pf with
-              | eq_refl =>
-                  match is_pforest_trivial_rec A1 PA1 HPA1 f Pf in _ = Pf' return
-                    is_pcons A1 PA1 t (is_ptree_inhab A1 PA1 HPA1 t) f
-                      (is_pforest_inhab A1 PA1 HPA1 f) =
-                    is_pcons A1 PA1 t (is_ptree_inhab A1 PA1 HPA1 t) f Pf' with
-                  | eq_refl => eq_refl
-                  end
+          end
+      end
+    with is_pforest_trivial_rec (x0 : pforest A) (y : is_pforest A PA x0) {struct y} :
+        is_pforest_inhab A PA (trivial_full A PA H) x0 = y :=
+      match y as i in is_pforest _ _ s1 return is_pforest_inhab A PA (trivial_full A PA H) s1 = i with
+      | is_pempty _ _ => eq_refl
+      | is_pcons _ _ t Pt f Pf =>
+          match
+            trivial_uniq (pforest A) (is_pforest A PA)
+              (fun x1 : pforest A =>
+               contracts (pforest A) (is_pforest A PA) x1 (is_pforest_inhab A PA (trivial_full A PA H) x1)
+                 (is_pforest_trivial_rec x1))
+              f Pf
+            in _ = H0
+            return
+              is_pcons A PA t
+                (trivial_full (ptree A) (is_ptree A PA)
+                   (fun elpi_ctx_entry_11_ : ptree A =>
+                    contracts (ptree A) (is_ptree A PA) elpi_ctx_entry_11_
+                      (is_ptree_inhab A PA (trivial_full A PA H) elpi_ctx_entry_11_)
+                      (is_ptree_trivial_rec elpi_ctx_entry_11_))
+                   t)
+                f
+                (trivial_full (pforest A) (is_pforest A PA)
+                   (fun x1 : pforest A =>
+                    contracts (pforest A) (is_pforest A PA) x1
+                      (is_pforest_inhab A PA (trivial_full A PA H) x1) (is_pforest_trivial_rec x1))
+                   f) =
+              is_pcons A PA t Pt f H0
+          with
+          | eq_refl =>
+              match
+                trivial_uniq (ptree A) (is_ptree A PA)
+                  (fun x1 : ptree A =>
+                   contracts (ptree A) (is_ptree A PA) x1 (is_ptree_inhab A PA (trivial_full A PA H) x1)
+                     (is_ptree_trivial_rec x1))
+                  t Pt
+                in _ = H0
+                return
+                  is_pcons A PA t
+                    (trivial_full (ptree A) (is_ptree A PA)
+                       (fun elpi_ctx_entry_11_ : ptree A =>
+                        contracts (ptree A) (is_ptree A PA) elpi_ctx_entry_11_
+                          (is_ptree_inhab A PA (trivial_full A PA H) elpi_ctx_entry_11_)
+                          (is_ptree_trivial_rec elpi_ctx_entry_11_))
+                       t)
+                    f
+                    (trivial_full (pforest A) (is_pforest A PA)
+                       (fun x1 : pforest A =>
+                        contracts (pforest A) (is_pforest A PA) x1
+                          (is_pforest_inhab A PA (trivial_full A PA H) x1) (is_pforest_trivial_rec x1))
+                       f) =
+                  is_pcons A PA t H0 f
+                    (trivial_full (pforest A) (is_pforest A PA)
+                       (fun x1 : pforest A =>
+                        contracts (pforest A) (is_pforest A PA) x1
+                          (is_pforest_inhab A PA (trivial_full A PA H) x1) (is_pforest_trivial_rec x1))
+                       f)
+              with
+              | eq_refl => eq_refl
               end
-          end HPA0
-        for is_pforest_trivial_rec) A PA HPA x).
+          end
+      end
+    for
+    is_pforest_trivial_rec) x).
 End ParametrizedMutualParam1TrivialExpected.
 
 Module Type ParametrizedMutualInductionExpected.
@@ -1477,52 +1541,23 @@ Module Type ParametrizedMutualInductionExpected.
        (forall t : ptree A, is_ptree A PA t -> P t -> forall f : pforest A,
         is_pforest A PA f -> P0 f -> P0 (pcons A t f)) ->
        forall s1 : ptree A, is_ptree A PA s1 -> P s1 :=
-  fun (A : Type) (PA : A -> Type) (P : ptree A -> Type) (P0 : pforest A -> Type)
-      His_pnode His_pempty His_pcons s H =>
-  (fix is_ptree_induction_rec (A0 : Type) (PA0 : A0 -> Type)
-       (P1 : ptree A0 -> Type) (P2 : pforest A0 -> Type)
-       (Hnode : forall (x : A0), PA0 x -> forall f : pforest A0,
-        is_pforest A0 PA0 f -> P2 f -> P1 (pnode A0 x f))
-       (Hempty : P2 (pempty A0))
-       (Hcons : forall t : ptree A0, is_ptree A0 PA0 t -> P1 t -> forall f : pforest A0,
-        is_pforest A0 PA0 f -> P2 f -> P2 (pcons A0 t f))
-       (s1 : ptree A0) (H1 : is_ptree A0 PA0 s1) {struct H1} : P1 s1 :=
-     match H1 in is_ptree A1 PA1 s2 return
-       forall (P1' : ptree A1 -> Type) (P2' : pforest A1 -> Type),
-       (forall (x : A1), PA1 x -> forall f : pforest A1,
-        is_pforest A1 PA1 f -> P2' f -> P1' (pnode A1 x f)) ->
-       P2' (pempty A1) ->
-       (forall t : ptree A1, is_ptree A1 PA1 t -> P1' t -> forall f : pforest A1,
-        is_pforest A1 PA1 f -> P2' f -> P2' (pcons A1 t f)) ->
-       P1' s2 with
-     | is_pnode A1 PA1 x Px f Pf =>
-         fun P1' P2' Hnode' Hempty' Hcons' =>
-           Hnode' x Px f Pf
-             (is_pforest_induction_rec A1 PA1 P1' P2' Hnode' Hempty' Hcons' f Pf)
-     end P1 P2 Hnode Hempty Hcons
-   with is_pforest_induction_rec (A0 : Type) (PA0 : A0 -> Type)
-       (P1 : ptree A0 -> Type) (P2 : pforest A0 -> Type)
-       (Hnode : forall (x : A0), PA0 x -> forall f : pforest A0,
-        is_pforest A0 PA0 f -> P2 f -> P1 (pnode A0 x f))
-       (Hempty : P2 (pempty A0))
-       (Hcons : forall t : ptree A0, is_ptree A0 PA0 t -> P1 t -> forall f : pforest A0,
-        is_pforest A0 PA0 f -> P2 f -> P2 (pcons A0 t f))
-       (s1 : pforest A0) (H1 : is_pforest A0 PA0 s1) {struct H1} : P2 s1 :=
-     match H1 in is_pforest A1 PA1 s2 return
-       forall (P1' : ptree A1 -> Type) (P2' : pforest A1 -> Type),
-       (forall (x : A1), PA1 x -> forall f : pforest A1,
-        is_pforest A1 PA1 f -> P2' f -> P1' (pnode A1 x f)) ->
-       P2' (pempty A1) ->
-       (forall t : ptree A1, is_ptree A1 PA1 t -> P1' t -> forall f : pforest A1,
-        is_pforest A1 PA1 f -> P2' f -> P2' (pcons A1 t f)) ->
-       P2' s2 with
-     | is_pempty A1 PA1 => fun _ P2' _ Hempty' _ => Hempty'
-     | is_pcons A1 PA1 t Pt f Pf =>
-         fun P1' P2' Hnode' Hempty' Hcons' =>
-           Hcons' t Pt (is_ptree_induction_rec A1 PA1 P1' P2' Hnode' Hempty' Hcons' t Pt)
-             f Pf (is_pforest_induction_rec A1 PA1 P1' P2' Hnode' Hempty' Hcons' f Pf)
-     end P1 P2 Hnode Hempty Hcons
-   for is_ptree_induction_rec) A PA P P0 His_pnode His_pempty His_pcons s H.
+fun (A : Type) (PA : A -> Type) (P : ptree A -> Type) (P0 : pforest A -> Type)
+  (His_pnode : forall x : A, PA x -> forall f : pforest A, is_pforest A PA f -> P0 f -> P (pnode A x f))
+  (His_pempty : P0 (pempty A))
+  (His_pcons : forall t : ptree A,
+               is_ptree A PA t -> P t -> forall f : pforest A, is_pforest A PA f -> P0 f -> P0 (pcons A t f)) =>
+fix is_ptree_induction_rec (s1 : ptree A) (H : is_ptree A PA s1) {struct H} : P s1 :=
+  match H in is_ptree _ _ s2 return P s2 with
+  | is_pnode _ _ x Px f Pf => His_pnode x Px f Pf (is_pforest_induction_rec f Pf)
+  end
+with is_pforest_induction_rec (s1 : pforest A) (H : is_pforest A PA s1) {struct H} : P0 s1 :=
+  match H in is_pforest _ _ s2 return P0 s2 with
+  | is_pempty _ _ => His_pempty
+  | is_pcons _ _ t Pt f Pf =>
+      His_pcons t Pt (is_ptree_induction_rec t Pt) f Pf (is_pforest_induction_rec f Pf)
+  end
+for
+is_ptree_induction_rec.
   Definition pforest_induction : forall (A : Type) (PA : A -> Type)
          (P : ptree A -> Type) (P0 : pforest A -> Type),
        (forall (x : A), PA x -> forall f : pforest A,
@@ -1531,69 +1566,39 @@ Module Type ParametrizedMutualInductionExpected.
        (forall t : ptree A, is_ptree A PA t -> P t -> forall f : pforest A,
         is_pforest A PA f -> P0 f -> P0 (pcons A t f)) ->
        forall s1 : pforest A, is_pforest A PA s1 -> P0 s1 :=
-  fun (A : Type) (PA : A -> Type) (P : ptree A -> Type) (P0 : pforest A -> Type)
-      His_pnode His_pempty His_pcons s H =>
-  (fix is_ptree_induction_rec (A0 : Type) (PA0 : A0 -> Type)
-       (P1 : ptree A0 -> Type) (P2 : pforest A0 -> Type)
-       (Hnode : forall (x : A0), PA0 x -> forall f : pforest A0,
-        is_pforest A0 PA0 f -> P2 f -> P1 (pnode A0 x f))
-       (Hempty : P2 (pempty A0))
-       (Hcons : forall t : ptree A0, is_ptree A0 PA0 t -> P1 t -> forall f : pforest A0,
-        is_pforest A0 PA0 f -> P2 f -> P2 (pcons A0 t f))
-       (s1 : ptree A0) (H1 : is_ptree A0 PA0 s1) {struct H1} : P1 s1 :=
-     match H1 in is_ptree A1 PA1 s2 return
-       forall (P1' : ptree A1 -> Type) (P2' : pforest A1 -> Type),
-       (forall (x : A1), PA1 x -> forall f : pforest A1,
-        is_pforest A1 PA1 f -> P2' f -> P1' (pnode A1 x f)) ->
-       P2' (pempty A1) ->
-       (forall t : ptree A1, is_ptree A1 PA1 t -> P1' t -> forall f : pforest A1,
-        is_pforest A1 PA1 f -> P2' f -> P2' (pcons A1 t f)) ->
-       P1' s2 with
-     | is_pnode A1 PA1 x Px f Pf =>
-         fun P1' P2' Hnode' Hempty' Hcons' =>
-           Hnode' x Px f Pf
-             (is_pforest_induction_rec A1 PA1 P1' P2' Hnode' Hempty' Hcons' f Pf)
-     end P1 P2 Hnode Hempty Hcons
-   with is_pforest_induction_rec (A0 : Type) (PA0 : A0 -> Type)
-       (P1 : ptree A0 -> Type) (P2 : pforest A0 -> Type)
-       (Hnode : forall (x : A0), PA0 x -> forall f : pforest A0,
-        is_pforest A0 PA0 f -> P2 f -> P1 (pnode A0 x f))
-       (Hempty : P2 (pempty A0))
-       (Hcons : forall t : ptree A0, is_ptree A0 PA0 t -> P1 t -> forall f : pforest A0,
-        is_pforest A0 PA0 f -> P2 f -> P2 (pcons A0 t f))
-       (s1 : pforest A0) (H1 : is_pforest A0 PA0 s1) {struct H1} : P2 s1 :=
-     match H1 in is_pforest A1 PA1 s2 return
-       forall (P1' : ptree A1 -> Type) (P2' : pforest A1 -> Type),
-       (forall (x : A1), PA1 x -> forall f : pforest A1,
-        is_pforest A1 PA1 f -> P2' f -> P1' (pnode A1 x f)) ->
-       P2' (pempty A1) ->
-       (forall t : ptree A1, is_ptree A1 PA1 t -> P1' t -> forall f : pforest A1,
-        is_pforest A1 PA1 f -> P2' f -> P2' (pcons A1 t f)) ->
-       P2' s2 with
-     | is_pempty A1 PA1 => fun _ P2' _ Hempty' _ => Hempty'
-     | is_pcons A1 PA1 t Pt f Pf =>
-         fun P1' P2' Hnode' Hempty' Hcons' =>
-           Hcons' t Pt (is_ptree_induction_rec A1 PA1 P1' P2' Hnode' Hempty' Hcons' t Pt)
-             f Pf (is_pforest_induction_rec A1 PA1 P1' P2' Hnode' Hempty' Hcons' f Pf)
-     end P1 P2 Hnode Hempty Hcons
-   for is_pforest_induction_rec) A PA P P0 His_pnode His_pempty His_pcons s H.
+fun (A : Type) (PA : A -> Type) (P : ptree A -> Type) (P0 : pforest A -> Type)
+  (His_pnode : forall x : A, PA x -> forall f : pforest A, is_pforest A PA f -> P0 f -> P (pnode A x f))
+  (His_pempty : P0 (pempty A))
+  (His_pcons : forall t : ptree A,
+               is_ptree A PA t -> P t -> forall f : pforest A, is_pforest A PA f -> P0 f -> P0 (pcons A t f)) =>
+fix is_ptree_induction_rec (s1 : ptree A) (H : is_ptree A PA s1) {struct H} : P s1 :=
+  match H in is_ptree _ _ s2 return P s2 with
+  | is_pnode _ _ x Px f Pf => His_pnode x Px f Pf (is_pforest_induction_rec f Pf)
+  end
+with is_pforest_induction_rec (s1 : pforest A) (H : is_pforest A PA s1) {struct H} : P0 s1 :=
+  match H in is_pforest _ _ s2 return P0 s2 with
+  | is_pempty _ _ => His_pempty
+  | is_pcons _ _ t Pt f Pf =>
+      His_pcons t Pt (is_ptree_induction_rec t Pt) f Pf (is_pforest_induction_rec f Pf)
+  end
+for
+is_pforest_induction_rec.
 End ParametrizedMutualInductionExpected.
 
 Module Type ParametrizedMutualParam2Expected.
   Include ParametrizedMutualBase.
   Universe ptree_R_arg_u ptree_R_u0 ptree_R_u1.
-  Inductive ptree_R : forall A1 A2 : Type@{ptree_R_arg_u}, (A1 -> A2 -> Type@{ptree_R_arg_u}) -> ptree A1 -> ptree A2 -> Type@{ptree_R_u0} :=
-  | pnode_R : forall A1 A2 (A_R : A1 -> A2 -> Type@{ptree_R_arg_u}) (x1 : A1) (x2 : A2),
+  Inductive ptree_R (A1 A2 : Type@{ptree_R_arg_u}) (A_R : A1 -> A2 -> Type@{ptree_R_arg_u}) : ptree A1 -> ptree A2 -> Type@{ptree_R_u0} :=
+  | pnode_R : forall (x1 : A1) (x2 : A2),
       A_R x1 x2 -> forall (f1 : pforest A1) (f2 : pforest A2),
-      pforest_R A1 A2 A_R f1 f2 ->
-      ptree_R A1 A2 A_R (@pnode A1 x1 f1) (@pnode A2 x2 f2)
-  with pforest_R : forall A1 A2 : Type@{ptree_R_arg_u}, (A1 -> A2 -> Type@{ptree_R_arg_u}) -> pforest A1 -> pforest A2 -> Type@{ptree_R_u1} :=
-  | pempty_R : forall A1 A2 (A_R : A1 -> A2 -> Type@{ptree_R_arg_u}),
-      pforest_R A1 A2 A_R (@pempty A1) (@pempty A2)
-  | pcons_R : forall A1 A2 (A_R : A1 -> A2 -> Type@{ptree_R_arg_u}) (t1 : ptree A1) (t2 : ptree A2),
-      ptree_R A1 A2 A_R t1 t2 -> forall (f1 : pforest A1) (f2 : pforest A2),
-      pforest_R A1 A2 A_R f1 f2 ->
-      pforest_R A1 A2 A_R (@pcons A1 t1 f1) (@pcons A2 t2 f2).
+      pforest_R f1 f2 ->
+      ptree_R (@pnode A1 x1 f1) (@pnode A2 x2 f2)
+  with pforest_R (A1 A2 : Type@{ptree_R_arg_u}) (A_R : A1 -> A2 -> Type@{ptree_R_arg_u}) : pforest A1 -> pforest A2 -> Type@{ptree_R_u1} :=
+  | pempty_R : pforest_R (@pempty A1) (@pempty A2)
+  | pcons_R : forall (t1 : ptree A1) (t2 : ptree A2),
+      ptree_R t1 t2 -> forall (f1 : pforest A1) (f2 : pforest A2),
+      pforest_R f1 f2 ->
+      pforest_R (@pcons A1 t1 f1) (@pcons A2 t2 f2).
   Definition param_ptree_R : param2.param_db ptree
          ptree ptree_R :=
   @param2.store_param _ _ _ ptree ptree ptree_R.
@@ -3896,8 +3901,8 @@ Module ParametrizedMutualParam1 <: ParametrizedMutualParam1Expected.
   Example is_ptree_match_computes :
     (match is_pnode nat (fun _ => unit) 2 tt (pempty nat)
              (is_pempty nat (fun _ => unit))
-       in is_ptree A _ _ return ptree A with
-     | is_pnode A _ x _ f _ => pnode A x f
+       in is_ptree _ _ _ return ptree nat with
+     | is_pnode _ _ x _ f _ => pnode nat x f
      end) = pnode nat 2 (pempty nat).
   Proof. vm_compute. reflexivity. Qed.
 
@@ -3906,9 +3911,9 @@ Module ParametrizedMutualParam1 <: ParametrizedMutualParam1Expected.
              (is_pnode nat (fun _ => unit) 2 tt (pempty nat)
                (is_pempty nat (fun _ => unit)))
              (pempty nat) (is_pempty nat (fun _ => unit))
-       in is_pforest A _ _ return pforest A with
-     | is_pempty A _ => pempty A
-     | is_pcons A _ t _ f _ => pcons A t f
+       in is_pforest _ _ _ return pforest nat with
+     | is_pempty _ _ => pempty nat
+     | is_pcons _ _ t _ f _ => pcons nat t f
      end) = pcons nat (pnode nat 2 (pempty nat)) (pempty nat).
   Proof. vm_compute. reflexivity. Qed.
 End ParametrizedMutualParam1.
@@ -3935,11 +3940,31 @@ Module ParametrizedMutualParam1Congr <: ParametrizedMutualParam1CongrExpected.
   Proof. vm_compute. reflexivity. Qed.
 End ParametrizedMutualParam1Congr.
 
-Module ParametrizedMutualParam1TrivialUnsupported.
+Module ParametrizedMutualParam1Trivial <: ParametrizedMutualParam1TrivialExpected.
   Include test_derive_corelib.Mutual.ParametrizedTree.
 
-  Fail #[only(param1_trivial)] derive ptree.
-End ParametrizedMutualParam1TrivialUnsupported.
+  #[only(param1_trivial)] derive ptree.
+
+  Check is_ptree_inhab : forall A PA,
+    param1.full A PA -> param1.full (ptree A) (is_ptree A PA).
+  Check is_pforest_inhab : forall A PA,
+    param1.full A PA -> param1.full (pforest A) (is_pforest A PA).
+  Check is_ptree_trivial : forall A PA,
+    param1.trivial A PA -> param1.trivial (ptree A) (is_ptree A PA).
+  Check is_pforest_trivial : forall A PA,
+    param1.trivial A PA -> param1.trivial (pforest A) (is_pforest A PA).
+
+  Definition unit_trivial : param1.trivial nat (fun _ => unit) :=
+    fun _ => existT _ tt (fun y => match y with tt => eq_refl end).
+
+  Example is_ptree_trivial_computes :
+    param1.trivial_full _ _
+      (is_ptree_trivial nat (fun _ => unit) unit_trivial)
+      (pnode nat 0 (pempty nat)) =
+    is_pnode nat (fun _ => unit) 0 tt (pempty nat)
+      (is_pempty nat (fun _ => unit)).
+  Proof. vm_compute. reflexivity. Qed.
+End ParametrizedMutualParam1Trivial.
 
 Module ParametrizedMutualParam1Functor <: ParametrizedMutualParam1FunctorExpected.
   Include test_derive_corelib.Mutual.ParametrizedTree.
@@ -3958,8 +3983,8 @@ Module ParametrizedMutualParam2 <: ParametrizedMutualParam2Expected.
       (pempty nat) (pempty nat) (pempty_R nat nat nat_eq_relation).
 
   Example ptree_R_match_computes :
-    (match pnode_R_example in ptree_R A1 _ _ _ _ return ptree A1 with
-     | pnode_R A1 _ _ x1 _ _ f1 _ _ => pnode A1 x1 f1
+    (match pnode_R_example in ptree_R _ _ _ _ _ return ptree nat with
+     | pnode_R _ _ _ x1 _ _ f1 _ _ => pnode nat x1 f1
      end) = pnode nat 2 (pempty nat).
   Proof. vm_compute. reflexivity. Qed.
 
@@ -3967,9 +3992,9 @@ Module ParametrizedMutualParam2 <: ParametrizedMutualParam2Expected.
     (match pcons_R nat nat nat_eq_relation
              (pnode nat 2 (pempty nat)) (pnode nat 2 (pempty nat)) pnode_R_example
              (pempty nat) (pempty nat) (pempty_R nat nat nat_eq_relation)
-       in pforest_R A1 _ _ _ _ return pforest A1 with
-     | pempty_R A1 _ _ => pempty A1
-     | pcons_R A1 _ _ t1 _ _ f1 _ _ => pcons A1 t1 f1
+       in pforest_R _ _ _ _ _ return pforest nat with
+     | pempty_R _ _ _ => pempty nat
+     | pcons_R _ _ _ t1 _ _ f1 _ _ => pcons nat t1 f1
      end) = pcons nat (pnode nat 2 (pempty nat)) (pempty nat).
   Proof. vm_compute. reflexivity. Qed.
 End ParametrizedMutualParam2.
@@ -4714,3 +4739,57 @@ Module ParametrizedTripleMutualEqbOKFromBeta <: ParametrizedTripleMutualEqbOKExp
 
   #[only(eqbOK)] derive pbeta.
 End ParametrizedTripleMutualEqbOKFromBeta.
+
+(* The parameters of a mutual block are parameters of its translations too,
+   whatever their number and kind. *)
+Module MutualTwoTypeParameters.
+  Inductive duo (A B : Type) : Type :=
+  | duo_node (a : A) (b : B) (r : duo_tail)
+  with duo_tail (A B : Type) : Type :=
+  | duo_end
+  | duo_more (r : duo).
+
+  #[only(param1,param1_congr,param1_inhab,param1_trivial,param1_functor,induction,param2)]
+    derive duo.
+
+  Check is_duo_node : forall A PA B PB a, PA a -> forall b, PB b ->
+    forall r, is_duo_tail A PA B PB r -> is_duo A PA B PB (duo_node A B a b r).
+  Check is_duo_functor : forall A PA QA, (forall a, PA a -> QA a) ->
+    forall B PB QB, (forall b, PB b -> QB b) ->
+    forall x, is_duo A PA B PB x -> is_duo A QA B QB x.
+  Check duo_induction : forall A PA B PB
+    (P : duo A B -> Type) (Q : duo_tail A B -> Type),
+    (forall a, PA a -> forall b, PB b ->
+     forall r, is_duo_tail A PA B PB r -> Q r -> P (duo_node A B a b r)) ->
+    Q (duo_end A B) ->
+    (forall r, is_duo A PA B PB r -> P r -> Q (duo_more A B r)) ->
+    forall x, is_duo A PA B PB x -> P x.
+  Check duo_tail_R : forall A1 A2 (RA : A1 -> A2 -> Type)
+    B1 B2 (RB : B1 -> B2 -> Type), duo_tail A1 B1 -> duo_tail A2 B2 -> Type.
+End MutualTwoTypeParameters.
+
+Module MutualValueParameter.
+  #[only(param1,param1_congr,param1_inhab,param1_trivial,param1_functor,param2)]
+    derive nat.
+
+  Inductive valued (n : nat) : Type :=
+  | valued_node (r : valued_tail)
+  with valued_tail (n : nat) : Type :=
+  | valued_done
+  | valued_more (r : valued).
+
+  #[only(param1,param1_congr,param1_inhab,param1_trivial,param1_functor,induction,param2)]
+    derive valued.
+
+  Check is_valued_node : forall n Pn r,
+    is_valued_tail n Pn r -> is_valued n Pn (valued_node n r).
+  Check is_valued_inhab : forall n Pn (x : valued n), is_valued n Pn x.
+  Check is_valued_functor : forall n Pn x, is_valued n Pn x -> is_valued n Pn x.
+  Check valued_induction : forall n Pn
+    (P : valued n -> Type) (Q : valued_tail n -> Type),
+    (forall r, is_valued_tail n Pn r -> Q r -> P (valued_node n r)) ->
+    Q (valued_done n) ->
+    (forall r, is_valued n Pn r -> P r -> Q (valued_more n r)) ->
+    forall x, is_valued n Pn x -> P x.
+  Check valued_R : forall n1 n2, nat_R n1 n2 -> valued n1 -> valued n2 -> Type.
+End MutualValueParameter.

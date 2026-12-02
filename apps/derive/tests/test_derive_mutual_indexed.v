@@ -9,6 +9,7 @@ From elpi.apps Require Import
   derive.map
   derive.param1
   derive.param1_congr
+  derive.param1_trivial
   derive.param1_functor
   derive.param2
   derive.induction.
@@ -83,6 +84,16 @@ Module StandaloneParam1CongrFunctorInduction.
   Redirect "tmp" Check itree_induction.
   Redirect "tmp" Check iforest_induction.
 End StandaloneParam1CongrFunctorInduction.
+
+Module StandaloneParam1TrivialUnsupported.
+  Import test_derive_corelib.Mutual.Indexed.
+
+  Elpi derive.param1 nat.
+  Elpi derive.param1 itree.
+  Elpi derive.param1.congr is_itree.
+
+  Fail Elpi derive.param1.trivial is_itree.
+End StandaloneParam1TrivialUnsupported.
 
 Module HookMap.
   Import test_derive_corelib.Mutual.Indexed.

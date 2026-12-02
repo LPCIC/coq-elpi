@@ -569,7 +569,10 @@ accumulate-param2-clause C :-
 func dispatch-mutual-do list raw-mindt-spec, list inductive -> list (pred).
 dispatch-mutual-do Raws NewGRs Clauses :- std.do! [
   map2 Raws NewGRs translate-mutual-spec Specs,
-  coq.build-mindt-decl Specs 0 0 DeclR,
+  Raws = [raw-mindt-spec GR0 _ _ _ _ _ _|_],
+  coq.env.indt GR0 _ _ Lno _ _ _,
+  LnoR is 3 * Lno,
+  coq.build-mindt-decl Specs LnoR LnoR DeclR,
   std.assert-ok! (coq.typecheck-indt-decl DeclR) "derive.param2 generates illtyped mutual inductive",
   coq.env.add-indt DeclR RealGR,
   coq.env.indt-block RealGR _ _ _ RealGRs _ _ _,

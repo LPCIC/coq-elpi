@@ -4,6 +4,8 @@
    and then a proof of
      forall i : I, { p : is_I i & forall q, p = q }.
 
+   Mutual inductives are supported if they have no indexes.
+
    license: GNU Lesser General Public License Version 2.1 or later
    ------------------------------------------------------------------------- *)
 From elpi.apps.derive.elpi Extra Dependency "paramX_lib.elpi" as paramX.
@@ -28,20 +30,11 @@ Elpi Accumulate Db derive.param1.congr.db.
 Elpi Accumulate Db derive.param1.trivial.db.
 Elpi Accumulate File param1_trivial.
 Elpi Accumulate lp:{{
-  func derive.param1.trivial.standalone-main gref, gref -> list (pred).
-  derive.param1.trivial.standalone-main (indt GR) _IsGR C :-
-    coq.mutual? GR, !,
-    coq.mutual.members GR TS,
-    derive.param1.inhab.main-mutual TS "_inhab" CL,
-    CL =!=> derive.param1.trivial.main-mutual TS "_trivial" C.
-  derive.param1.trivial.standalone-main GR IsGR C :-
-    derive.param1.inhab.main GR IsGR "_inhab" CL,
-    CL =!=> derive.param1.trivial.main GR IsGR "_trivial" C.
-
   main [str I] :- coq.locate I IsGR, !,
     realiR T {coq.env.global IsGR},
     coq.env.global GR T,
-    derive.param1.trivial.standalone-main GR IsGR _.
+    derive.param1.inhab.main GR IsGR "_inhab" CL,
+    CL =!=> derive.param1.trivial.main GR IsGR "_trivial" _.
   main _ :- usage.
 
   usage :-
@@ -56,18 +49,10 @@ Elpi Accumulate Db derive.param1.congr.db.
 Elpi Accumulate Db derive.param1.trivial.db.
 Elpi Accumulate File param1_inhab.
 Elpi Accumulate lp:{{
-  func derive.param1.inhab.standalone-main gref, gref -> list (pred).
-  derive.param1.inhab.standalone-main (indt GR) _IsGR C :-
-    coq.mutual? GR, !,
-    coq.mutual.members GR TS,
-    derive.param1.inhab.main-mutual TS "_inhab" C.
-  derive.param1.inhab.standalone-main GR IsGR C :-
-    derive.param1.inhab.main GR IsGR "_inhab" C.
-
   main [str I] :- coq.locate I IsGR, !,
     realiR T {coq.env.global IsGR},
     coq.env.global GR T,
-    derive.param1.inhab.standalone-main GR IsGR _.
+    derive.param1.inhab.main GR IsGR "_inhab" _.
   main _ :- usage.
 
   usage :-
@@ -218,19 +203,7 @@ dep1 "param1_inhab" "param1".
 
 Elpi Accumulate derive lp:{{
 
-func derive.param1.inhab.derive-main gref -> list (pred).
-derive.param1.inhab.derive-main (indt T) C :- coq.mutual? T, !,
-  coq.mutual.members T TS,
-  derive.param1.inhab.main-mutual TS "_inhab" C.
-derive.param1.inhab.derive-main T C :- derive.on_param1 T derive.param1.inhab.main "_inhab" C.
-
-func derive.param1.trivial.derive-main gref -> list (pred).
-derive.param1.trivial.derive-main (indt T) C :- coq.mutual? T, !,
-  coq.mutual.members T TS,
-  derive.param1.trivial.main-mutual TS "_trivial" C.
-derive.param1.trivial.derive-main T C :- derive.on_param1 T derive.param1.trivial.main "_trivial" C.
-
-derivation T  _ ff (derive "param1_inhab"   (derive.param1.inhab.derive-main T)   (derive.on_param1 T  (_\T\_\_\param1-inhab-done T) _ _)).
-derivation T  _ ff (derive "param1_trivial" (derive.param1.trivial.derive-main T) (derive.on_param1 T  (_\T\_\_\param1-trivial-done T) _ _)).
+derivation T  _ ff (derive "param1_inhab"   (derive.on_param1 T derive.param1.inhab.main   "_inhab")   (derive.on_param1 T  (_\T\_\_\param1-inhab-done T) _ _)).
+derivation T  _ ff (derive "param1_trivial" (derive.on_param1 T derive.param1.trivial.main "_trivial") (derive.on_param1 T  (_\T\_\_\param1-trivial-done T) _ _)).
 
 }}.

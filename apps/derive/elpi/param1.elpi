@@ -186,7 +186,10 @@ build-and-accumulate-clauses [raw-mindt-spec GR _ _ _ KNames _ _|Raws] [RealGR|R
 func main-mblock-aux list raw-mindt-spec, list inductive -> list (pred).
 main-mblock-aux Raws NewGRs Clauses :- std.do! [
   map2 Raws NewGRs translate-mutual-spec Specs,
-  coq.build-mindt-decl Specs 0 0 DeclR,
+  Raws = [raw-mindt-spec GR0 _ _ _ _ _ _|_],
+  coq.env.indt GR0 _ _ Lno _ _ _,
+  LnoR is 2 * Lno,
+  coq.build-mindt-decl Specs LnoR LnoR DeclR,
   std.assert-ok! (coq.typecheck-indt-decl DeclR) "derive.param1 generates illtyped mutual inductive",
   coq.env.add-indt DeclR RealGR,
   coq.env.indt-block RealGR _ _ _ RealGRs _ _ _,

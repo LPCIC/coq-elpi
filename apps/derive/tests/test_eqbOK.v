@@ -48,8 +48,8 @@ Elpi derive.eqbOK alias.
 Elpi derive.eqbOK mempty.
 Elpi derive.eqbOK munit.
 Elpi derive.eqbOK mpeano.
-Fail Elpi derive.eqbOK moption.
-Fail Elpi derive.eqbOK mtree.
+Elpi derive.eqbOK moption.
+Elpi derive.eqbOK mtree.
 
 End Coverage.
 

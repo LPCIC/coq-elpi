@@ -125,23 +125,15 @@ mutual-spec-arity (mutual-spec _ _ _ Arity _ _ _) Arity.
 func mutual-spec-ind mutual-spec -> inductive.
 mutual-spec-ind (mutual-spec _ GRR _ _ _ _ _) GRR.
 
-func mutual-spec-apply-sort-param term, term, mutual-spec -> mutual-spec.
-mutual-spec-apply-sort-param A P (mutual-spec GR GRR IsT (prod _ _ F) KOrig K KT)
+func mutual-spec-apply-param term, term, mutual-spec -> mutual-spec.
+mutual-spec-apply-param A P (mutual-spec GR GRR IsT (prod _ _ F) KOrig K KT)
     (mutual-spec GR GRR IsTAP ArityAP KOrig KAP KTAP) :- !,
   F A = prod _ _ G,
   ArityAP = G P,
   coq.mk-app IsT [A,P] IsTAP,
   map K (k\ coq.mk-app k [A,P]) KAP,
   map KT (coq.subst-prod [A,P]) KTAP.
-mutual-spec-apply-sort-param _ _ _ _ :- stop "derive.param1_inhab: mutual parameter mismatch".
-
-func mutual-spec-apply-param term, mutual-spec -> mutual-spec.
-mutual-spec-apply-param A (mutual-spec GR GRR IsT (prod _ _ F) KOrig K KT)
-    (mutual-spec GR GRR IsTA (F A) KOrig KA KTA) :- !,
-  coq.mk-app IsT [A] IsTA,
-  map K (k\ coq.mk-app k [A]) KA,
-  map KT (coq.subst-prod [A]) KTA.
-mutual-spec-apply-param _ _ _ :- stop "derive.param1_inhab: mutual parameter mismatch".
+mutual-spec-apply-param _ _ _ _ :- stop "derive.param1_inhab: mutual parameter mismatch".
 
 func mutual-inhab-ty mutual-spec -> term.
 mutual-inhab-ty (mutual-spec _ _ IsT (prod _ T _\ sort _) _ _ _) Ty :- !,
@@ -187,50 +179,19 @@ body-mutual-params N ([S|_] as Specs) Focus R :- N > 0,
   R = (fun A TA a\ fun P (TP a) p\ fun _ {{ lib:elpi.derive.full lp:a lp:p }} pf\ Bo a p pf),
   @pi-decl A TA a\ @pi-decl P (TP a) p\ @pi-decl _ {{ lib:elpi.derive.full lp:a lp:p }} pf\
     sigma Specs1\
-      map Specs (mutual-spec-apply-sort-param a p) Specs1,
+      map Specs (mutual-spec-apply-param a p) Specs1,
       (reali a p :- !) => param1-inhab-db p pf =>
         body-mutual-params M Specs1 Focus (Bo a p pf).
 body-mutual-params N ([S|_] as Specs) Focus R :- N > 0, !,
-  mutual-spec-arity S (prod A TA _F),
-  M is N - 1,
-  R = (fun A TA a\ Bo a),
-  @pi-decl A TA a\
-    sigma Specs1\
-      map Specs (mutual-spec-apply-param a) Specs1,
-      body-mutual-params M Specs1 Focus (Bo a).
-body-mutual-params _ _ _ _ :- stop "derive.param1_inhab: wrong mutual shape".
-
-func full-ty term, term -> term.
-full-ty T P (prod `x` T B) :-
-  pi x\ coq.mk-app P [x] (B x).
-
-func mutual-inhab-result-ty mutual-spec -> term.
-mutual-inhab-result-ty (mutual-spec _ _ IsT (prod _ T _\ sort _) _ _ _) Ty :- !,
-  full-ty T IsT Ty.
-mutual-inhab-result-ty _ _ :- stop "derive.param1_inhab: mutual indexed data types not supported".
-
-func body-mutual-params-ty int, mutual-spec -> term.
-body-mutual-params-ty 0 S Ty :- !,
-  mutual-inhab-result-ty S Ty.
-body-mutual-params-ty N S Ty :- N > 0,
-  mutual-spec-arity S (prod A TA a\ prod P (TP a) _), coq.sort? TA, !,
+  mutual-spec-arity S (prod A TA a\ prod P (TP a) _),
   M is N - 2,
-  Ty = prod A TA (a\ prod P (TP a) (p\ prod _ (FullAP a p) (pf\ Rest a p pf))),
+  R = (fun A TA a\ fun P (TP a) p\ Bo a p),
   @pi-decl A TA a\ @pi-decl P (TP a) p\
-    full-ty a p (FullAP a p),
-    @pi-decl _ (FullAP a p) pf\
-      sigma S1\
-        mutual-spec-apply-sort-param a p S S1,
-        body-mutual-params-ty M S1 (Rest a p pf).
-body-mutual-params-ty N S Ty :- N > 0, !,
-  mutual-spec-arity S (prod A TA _),
-  M is N - 1,
-  Ty = prod A TA (a\ Rest a),
-  @pi-decl A TA a\
-    sigma S1\
-      mutual-spec-apply-param a S S1,
-      body-mutual-params-ty M S1 (Rest a).
-body-mutual-params-ty _ _ _ :- stop "derive.param1_inhab: wrong mutual shape".
+    sigma Specs1\
+      map Specs (mutual-spec-apply-param a p) Specs1,
+      (reali a p :- !) =>
+        body-mutual-params M Specs1 Focus (Bo a p).
+body-mutual-params _ _ _ _ :- stop "derive.param1_inhab: wrong mutual shape".
 
 func add-mutual-inhab-consts list mutual-spec, list mutual-spec, string, int, int -> list (pred).
 add-mutual-inhab-consts _ [] _ _ _ [].
@@ -253,10 +214,9 @@ main-mutual GRS Suffix Clauses :- std.do! [
   map GRS mutual-spec Specs,
   Specs = [First|_],
   mutual-spec-ind First FirstGRR,
-  coq.env.indt FirstGRR Ind LnoIs Luno _ _ _,
+  coq.env.indt FirstGRR Ind Lno Luno _ _ _,
   assert! (Ind = tt) "derive.param1_inhab: Coinductive types are not supported",
-  assert! (LnoIs = Luno) "derive.param1_inhab: Non-uniform parameters not supported",
-  paramX.translated-lno GRS FirstGRR Lno,
+  assert! (Lno = Luno) "derive.param1_inhab: Non-uniform parameters not supported",
   add-mutual-inhab-consts Specs Specs Suffix Lno 0 Clauses
 ].
 

@@ -54,8 +54,8 @@ Elpi derive.eqbcorrect alias.
 Elpi derive.eqbcorrect mempty.
 Elpi derive.eqbcorrect munit.
 Elpi derive.eqbcorrect mpeano.
-Fail Elpi derive.eqbcorrect moption.
-Fail Elpi derive.eqbcorrect mtree.
+Elpi derive.eqbcorrect moption.
+Elpi derive.eqbcorrect mtree.
 
 
 End Coverage.
