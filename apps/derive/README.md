@@ -462,6 +462,20 @@ is_pr_record | :sunny: | :sunny: | :sunny:   | :sunny: |
 is_dep_record| :sunny: | :bug:   | :sunny:   | :bug:   |
 is_enum      | :sunny: | :sunny: | :sunny:   | :sunny: |
 
+### Mutual inductives
+
+On a mutual inductive the derivation is run on all the members of the block,
+no matter which one is given. The following derivations support them:
+`tag`, `isK`, `projK`, `eqType_ast`, `fields`, `eqb`, `eqbcorrect`, `eqbOK`,
+`bcongr`, `map`, `param1`, `param1_congr`, `param1_functor`, `param1_inhab`,
+`param1_trivial`, `induction` and `param2`.
+
+Known limitations:
+- `lens` and `lens_laws` skip mutual inductives
+- `eq` and `eqK` fail on mutually recursive types, and on the other ones
+  they only process the member they are given
+- `eqcorrect` and `eqOK` fail on mutual inductives
+
 </p></details>
 
 <details><summary>experimental (click to expand)</summary><p>

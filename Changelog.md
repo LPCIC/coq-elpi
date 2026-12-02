@@ -1,3 +1,15 @@
+# Unreleased
+
+### API:
+- Fix `coq.build-mindt-decl` failing with an Elpi anomaly when the block has
+  parameters
+
+### APPS:
+- Mutual inductives supported by derive in more derivations: param1_congr,
+  param1_inhab, param1_trivial, induction, fields, eqb, eqbcorrect, eqbOK,
+  bcongr, param2. The limitations are listed in the Coverage section of
+  `apps/derive/README.md`
+
 # [3.7.0] 22/11/2026
 
 Requires Elpi 4.1.0 and Rocq 9.0, 9.1, 9.2 and 9.3.
