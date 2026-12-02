@@ -294,7 +294,7 @@ coq.build-mindt-decl-aux ([coq.indt-spec _ _ _ (prod N S _) _ _|_] as Specs) Pno
   coq.name->id N NS,
   Pno1 is Pno - 1,
   UPno1 is UPno - 1,
-  pi p\
+  pi p\ sigma Specs1\
     std.map Specs (coq.build-mindt-decl-subst-param p) Specs1,
     coq.build-mindt-decl-aux Specs1 Pno1 UPno1 [p|Params] (Res p).
 :name "coq.build-mindt-decl-aux:fail"
@@ -328,8 +328,8 @@ coq.build-mindt-decl-block Pairs ParamsR (coq.indt-spec _ _ _ _ Kns Ktys) Block 
 func coq.build-mindt-decl-copy-clauses list (pair inductive term), list term -> list (pred).
 coq.build-mindt-decl-copy-clauses [] _ [].
 coq.build-mindt-decl-copy-clauses [pr GR I|Rest] ParamsR [
-    (pi l rest r\ copy (app[global (indt GR)|l]) r :- !, std.append ParamsR rest l, coq.mk-app I rest r, !),
-    (pi l rest r ui\ copy (app[pglobal (indt GR) ui|l]) r :- !, std.append ParamsR rest l, coq.mk-app I rest r, !),
+    (pi l rest r\ copy (app[global (indt GR)|l]) r :- !, std.appendR ParamsR rest l, coq.mk-app I rest r, !),
+    (pi l rest r ui\ copy (app[pglobal (indt GR) ui|l]) r :- !, std.appendR ParamsR rest l, coq.mk-app I rest r, !),
     (copy (global (indt GR)) I :- !),
     (pi ui\ copy (pglobal (indt GR) ui) I :- !)
   | More] :-
