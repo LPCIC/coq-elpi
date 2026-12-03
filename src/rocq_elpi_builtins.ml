@@ -4462,6 +4462,7 @@ Supported attributes:
       let sigma = Evd.push_future_goals sigma in
       let sigma, uj_val, uj_type =
         Pretyping.understand_tcc_ty ~flags proof_context.env sigma ~expected_type gt in
+      let sigma = Evarconv.solve_unif_constraints_with_heuristics ~with_ho:true proof_context.env sigma in
       let _, sigma = Evd.pop_future_goals sigma in
       match ety_given with
       | `No ->
@@ -4504,6 +4505,7 @@ Supported attributes:
       let sigma = Evd.push_future_goals sigma in
       let sigma, uj_val, uj_type =
         Pretyping.understand_tcc_ty ~flags proof_context.env sigma ~expected_type gt in
+      let sigma = Evarconv.solve_unif_constraints_with_heuristics ~with_ho:true proof_context.env sigma in
       let _, sigma = Evd.pop_future_goals sigma in
       let sort = EConstr.ESorts.kind sigma @@ EConstr.destSort sigma uj_type in
       let state, assignments = set_current_sigma ~depth state sigma in
