@@ -243,7 +243,8 @@ let universe_level_name evd ({CAst.v=id} as lid) =
 
 let sort_name env sigma l = match l with
 | [] -> assert false
-| [u, 0] ->
+| [u, n] ->
+  if n <> 0 then nYI "(glob) HOAS for Type@{i+n}" else
   begin match u with
   | GSet -> Sorts.set
   | GSProp -> Sorts.sprop
@@ -254,8 +255,11 @@ let sort_name env sigma l = match l with
     Sorts.sort_of_univ (Univ.Universe.make u)
   | GRawUniv _ -> nYI "GRawUniv"
   end
-| [_] | _ :: _ :: _ ->
-  nYI "(glob)HOAS for Type@{i j}"
+| _u0 :: _u1 :: t ->
+  let maxargs = match List.length t with
+  | 0 -> "u1"
+  | n -> ".., u" ^ string_of_int (n + 1) in
+  nYI @@ "(glob) HOAS for Type@{max(u0, " ^ maxargs ^ ")}"
 
 let glob_level loc state = function
   | UAnonymous _ -> nYI "UAnonymous"
@@ -387,9 +391,6 @@ let gterm2lpast ~pattern ~language state glob =
   let coqloc = Option.default dummy_loc loc in
   let loc = Rocq_elpi_utils.of_coq_loc coqloc in
   match (DAst.get_thunk v) (*.CAst.v*) with
-  | GRef(GlobRef.ConstRef p,_ul) when Structures.PrimitiveProjections.mem p ->
-      let hd = in_elpiast_gr ~loc (GlobRef.ConstRef p) in
-      hd
   | GRef(gr, ul) when Global.is_polymorphic gr ->
     begin match ul with
     | None ->

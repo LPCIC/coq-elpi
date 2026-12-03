@@ -2415,8 +2415,7 @@ jobs:
 name: Nix CI for bundle rocq-master
 on:
   pull_request:
-    paths:
-    - .github/workflows/nix-action-rocq-master.yml
+    branches: [ master ]
   push:
     branches:
     - master
