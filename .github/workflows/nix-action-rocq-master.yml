@@ -2417,13 +2417,6 @@ on:
   pull_request:
     paths:
     - .github/workflows/nix-action-rocq-master.yml
-  pull_request_target:
-    paths-ignore:
-    - .github/workflows/nix-action-rocq-master.yml
-    types:
-    - opened
-    - synchronize
-    - reopened
   push:
     branches:
     - master
