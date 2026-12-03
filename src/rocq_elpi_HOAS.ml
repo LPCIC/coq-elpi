@@ -4793,7 +4793,7 @@ let lp2skeleton ~depth coq_ctx constraints state t =
           let _, marker_real_args = CList.split_when is_GRef_hole args in
           let real_args = List.tl marker_real_args in
           if real_args = [] then mkGHole
-          else DAst.make @@ Glob_term.GApp(mkGHole,List.map (Glob_ops.map_glob_constr map) real_args)
+          else DAst.make @@ Glob_term.GApp(mkGHole,List.map map real_args)
       | _ when is_GRef_hole x -> mkGHole
       | _ -> Glob_ops.map_glob_constr map x in
     map gt in
