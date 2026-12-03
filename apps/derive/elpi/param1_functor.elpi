@@ -277,143 +277,7 @@ mutual-functor-mfix Ps Specs Focus (mfix Focus Recno Block) :-
   std.assert! (mutual-functor-ty S _ Recno) "derive.param1_functor: failed to build mutual fix type",
   std.assert! (mutual-functor-mfix-aux Ps Specs Specs [] Block) "derive.param1_functor: failed to build mutual fix block".
 
-func mutual-functor-param1-fix-ty term, term, term, term, int -> term, int.
-mutual-functor-param1-fix-ty A PA Ity1 (prod N S T) K Ty Recno :- !,
-  Ty = prod N S (x\ Ty1 x),
-  pi x\ sigma Ity1x\
-    coq.mk-app Ity1 [x] Ity1x,
-    K1 is K + 1,
-    mutual-functor-param1-fix-ty A PA Ity1x (T x) K1 (Ty1 x) Recno.
-mutual-functor-param1-fix-ty A PA Ity1 (sort _) K Ty K :- !,
-  coq.safe-dest-app Ity1 HD [_A,_PA|Idxs],
-  Ty = prod `Hx` Ity1 (_\ prod `PB` {{ lp:A -> Type }} (PB\ prod `f` (Fty PB) (_\ Target PB))),
-  pi PB\
-    Fty PB = prod `z` A (z\ prod `_` (app [PA,z]) (_\ app [PB,z])),
-    coq.mk-app HD {std.append [A,PB] Idxs} (Target PB).
-mutual-functor-param1-fix-ty _ _ _ _ _ _ _ :- stop "derive.param1_functor: mutual indexed data types not supported".
-
-func mutual-functor-param1-ty mutual-spec -> term, int.
-mutual-functor-param1-ty (mutual-spec _ Ity1 _ Arity _) Ty Recno :-
-  Arity = prod A TA (a\ prod P (TP a) (pa\ Rest a pa)), !,
-  Ty = prod A TA (a\ prod P (TP a) (pa\ TyRest a pa)),
-  @pi-decl A TA a\ @pi-decl P (TP a) pa\ sigma Ity1AP\
-    coq.mk-app Ity1 [a,pa] Ity1AP,
-    mutual-functor-param1-fix-ty a pa Ity1AP (Rest a pa) 2 (TyRest a pa) Recno.
-
-func mutual-functor-param1-rty term, term, list term, list term -> term.
-mutual-functor-param1-rty ItyArgs _ Vs _ R :-
-  std.rev Vs [_|ArgsRev],
-  std.rev ArgsRev Args,
-  Args = [A,PA|Idxs],
-  coq.safe-dest-app ItyArgs HD _,
-  R = prod `PB` {{ lp:A -> Type }} (PB\ prod `f` (Fty PB) (_\ Target PB)),
-  pi PB\
-    Fty PB = prod `z` A (z\ prod `_` (app [PA,z]) (_\ app [PB,z])),
-    coq.mk-app HD {std.append [A,PB] Idxs} (Target PB).
-
-func mutual-functor-param1-map-rec list mutual-spec, list term, term, term, term, term, term, term, term -> term.
-mutual-functor-param1-map-rec [mutual-spec _ Ity _ _ _|_] [Rec|_] A PA PB F Src Tgt PX M :-
-  coq.safe-dest-app Src Ity [A,PA|Idxs],
-  coq.safe-dest-app Tgt Ity [A,PB|Idxs], !,
-  sigma RecIdx\
-    coq.mk-app Rec {std.append [A,PA] Idxs} RecIdx,
-    coq.mk-app RecIdx [PX,PB,F] M.
-mutual-functor-param1-map-rec [_|SS] [_|Recs] A PA PB F Src Tgt PX M :-
-  mutual-functor-param1-map-rec SS Recs A PA PB F Src Tgt PX M.
-
-func mutual-functor-param1-map-arg list mutual-spec, list term, term, term, term, term, term, term, term -> term.
-mutual-functor-param1-map-arg _ _ _ PA PB F (app [PA,X]) (app [PB,X]) PX M :- !,
-  coq.mk-app F [X,PX] M.
-mutual-functor-param1-map-arg All Funs A PA PB F Src Tgt PX M :-
-  mutual-functor-param1-map-rec All Funs A PA PB F Src Tgt PX M, !.
-mutual-functor-param1-map-arg _ _ _ _ _ _ Src Tgt PX M :-
-  param1-functor-db Src Tgt Map,
-  coq.mk-app Map [PX] M.
-
-func mutual-functor-param1-k-args-aux list mutual-spec, list term, term, term, term, term, term, list term, list term, term -> term.
-mutual-functor-param1-k-args-aux All Funs A PA PB F K [X,PX|Args] [_,TPA|Types] (prod _ _ (x\ prod _ (TPB x) (px\ Ty x px))) R :-
-  not(same_term TPA (TPB X)),
-  mutual-functor-param1-map-arg All Funs A PA PB F TPA (TPB X) PX MPX, !,
-  coq.mk-app K [X,MPX] KXPX,
-  mutual-functor-param1-k-args-aux All Funs A PA PB F KXPX Args Types (Ty X MPX) R.
-mutual-functor-param1-k-args-aux All Funs A PA PB F K [X,PX|Args] [_,_|Types] (prod _ _ (x\ prod _ _ (px\ Ty x px))) R :- !,
-  coq.mk-app K [X,PX] KXPX,
-  mutual-functor-param1-k-args-aux All Funs A PA PB F KXPX Args Types (Ty X PX) R.
-mutual-functor-param1-k-args-aux _ _ _ _ _ _ R [] [] _ R.
-
-func mutual-functor-param1-k-args list mutual-spec, list term, term, term, list term, list term -> term.
-mutual-functor-param1-k-args All Funs K _ Args Tys R :-
-  Args = [A,PA|RestArgs],
-  Tys = [_,_|RestTys],
-  R = fun `PB` {{ lp:A -> Type }} (PB\ fun `f` (Fty PB) (F\ Body PB F)),
-  @pi-decl `PB` {{ lp:A -> Type }} PB\ @pi-decl `f` (Fty PB) F\ sigma GR KT KAPB\
-    Fty PB = prod `z` A (z\ prod `_` (app [PA,z]) (_\ app [PB,z])),
-    coq.safe-dest-app K (global (indc GR)) _,
-    coq.env.typeof (indc GR) KTy,
-    coq.subst-prod [A,PB] KTy KT,
-    coq.mk-app K [A,PB] KAPB,
-    mutual-functor-param1-k-args-aux All Funs A PA PB F KAPB RestArgs RestTys KT (Body PB F).
-
-func mutual-functor-param1-body list mutual-spec, list term, mutual-spec -> term.
-mutual-functor-param1-body All Funs (mutual-spec _ Ity1 _ Arity _) Body :-
-  Arity = prod A TA (a\ prod P (TP a) (pa\ Rest a pa)), !,
-  Body = fun A TA (a\ fun P (TP a) (pa\ BodyRest a pa)),
-  @pi-decl A TA a\ @pi-decl P (TP a) pa\ sigma Ity1AP\
-    coq.mk-app Ity1 [a,pa] Ity1AP,
-    mutual-functor-param1-body-rest All Funs Ity1AP (Rest a pa) (BodyRest a pa).
-
-func mutual-functor-param1-body-rest list mutual-spec, list term, term, term -> term.
-mutual-functor-param1-body-rest All Funs Ity1 (prod N S T) (fun N S (x\ R x)) :- !,
-  @pi-decl N S x\ sigma Ity1x\
-    coq.mk-app Ity1 [x] Ity1x,
-    mutual-functor-param1-body-rest All Funs Ity1x (T x) (R x).
-mutual-functor-param1-body-rest All Funs Ity1 (sort _) (fun `Hx` Ity1 (Hx\ Match Hx)) :- !,
-  @pi-decl `Hx` Ity1 Hx\
-    coq.build-match Hx Ity1 (mutual-functor-param1-rty Ity1) (mutual-functor-param1-k-args All Funs) (Match Hx).
-
-func mutual-functor-param1-mfix-aux list mutual-spec, list mutual-spec, list term -> mfix-block.
-mutual-functor-param1-mfix-aux All [] RevF (mfix-bo Bodies) :- !,
-  std.rev RevF Funs,
-  std.map All (mutual-functor-param1-body All Funs) Bodies.
-mutual-functor-param1-mfix-aux All [S|SS] RevF (mfix-ty N Recno Ty Rest) :-
-  S = mutual-spec GRR _ _ _ _,
-  ID is {coq.gref->id (indt GRR)} ^ "_functor_rec",
-  coq.id->name ID N,
-  mutual-functor-param1-ty S Ty Recno,
-  @pi-decl N Ty f\ mutual-functor-param1-mfix-aux All SS [f|RevF] (Rest f).
-
-func mutual-functor-param1-mfix list mutual-spec, int -> term.
-mutual-functor-param1-mfix Specs Focus (mfix Focus Recno Block) :-
-  std.nth Focus Specs S,
-  mutual-functor-param1-ty S _ Recno,
-  mutual-functor-param1-mfix-aux Specs Specs [] Block.
-
-func mutual-functor-param1-apply-rest term, term, term, term, term -> term.
-mutual-functor-param1-apply-rest Ity1 Fix (prod N S T) PB F (fun N S (x\ R x)) :- !,
-  @pi-decl N S x\ sigma Ity1x Fixx\
-    coq.mk-app Ity1 [x] Ity1x,
-    coq.mk-app Fix [x] Fixx,
-    mutual-functor-param1-apply-rest Ity1x Fixx (T x) PB F (R x).
-mutual-functor-param1-apply-rest Ity1 Fix (sort _) PB F (fun `Hx` Ity1 (Hx\ App Hx)) :- !,
-  pi Hx\ coq.mk-app Fix [Hx,PB,F] (App Hx).
-
-func body-mutual-param1 term, list mutual-spec, int -> term.
-body-mutual-param1 (prod A TA (a\ prod P (TP a) (pa\ Rest a pa))) Specs Focus R :-
-  R = fun A TA (a\ fun P (TP a) (pa\ fun P (TP a) (pb\ fun `f` (Fty a pa pb) (f\ Body a pa pb f)))),
-  @pi-decl A TA a\ @pi-decl P (TP a) pa\ @pi-decl P (TP a) pb\
-    Fty a pa pb = prod `z` a (z\ prod `_` (app [pa,z]) (_\ app [pb,z])),
-    @pi-decl `f` (Fty a pa pb) f\ sigma Fix SF Ity1AP FixAP\
-      std.assert! (mutual-functor-param1-mfix Specs Focus Fix) "derive.param1_functor: failed to build param1 mutual mfix",
-      std.assert! (std.nth Focus Specs SF) "derive.param1_functor: failed to select param1 mutual spec",
-      SF = mutual-spec _ Ity1 _ _ _,
-      std.assert! (coq.mk-app Ity1 [a,pa] Ity1AP) "derive.param1_functor: failed to apply param1 source type",
-      std.assert! (coq.mk-app Fix [a,pa] FixAP) "derive.param1_functor: failed to apply param1 mfix params",
-      std.assert! (mutual-functor-param1-apply-rest Ity1AP FixAP (Rest a pa) pb f (Body a pa pb f)) "derive.param1_functor: failed to apply param1 mutual mfix".
-
 func body-mutual-params int, list mutual-spec, int -> term.
-body-mutual-params 2 Specs Focus R :-
-  std.nth Focus Specs S, mutual-spec-arity1 S Arity, Arity = prod _ TA _, coq.sort? TA, !,
-  std.assert! (body-mutual-param1 Arity Specs Focus R) "derive.param1_functor: failed to build param1 mutual body".
 body-mutual-params N Specs Focus R :- body-mutual-params-aux N Specs Focus [] R.
 
 func body-mutual-params-aux int, list mutual-spec, int, list term -> term.
@@ -485,9 +349,8 @@ main-mutual GRS Suffix C :- std.do! [
   std.map GRS mutual-spec Specs,
   Specs = [First|_],
   mutual-spec-ind First FirstGRR,
-  coq.env.indt FirstGRR _ LnoIs Luno _ _ _,
-  assert! (LnoIs = Luno) "derive.param1.functor: Non-uniform parameters not supported",
-  paramX.translated-lno GRS FirstGRR Lno,
+  coq.env.indt FirstGRR _ Lno Luno _ _ _,
+  assert! (Lno = Luno) "derive.param1.functor: Non-uniform parameters not supported",
   add-mutual-functor-consts Specs Specs Suffix Lno 0 C
 ].
 

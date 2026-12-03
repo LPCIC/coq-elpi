@@ -4,6 +4,8 @@
    and then a proof of
      forall i : I, { p : is_I i & forall q, p = q }.
 
+   Mutual inductives are supported if they have no indexes.
+
    license: GNU Lesser General Public License Version 2.1 or later
    ------------------------------------------------------------------------- *)
 From elpi.apps.derive.elpi Extra Dependency "paramX_lib.elpi" as paramX.

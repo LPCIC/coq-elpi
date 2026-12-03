@@ -11,7 +11,13 @@ macro @pi-trm N T F :-
   pi x xx\ decl x N T => (feqb.trm->term xx x :- !) => F xx x.
 
 func derive.eqb.main gref, string -> list (pred).
-derive.eqb.main (indt I) Prefix CL :- std.do! [
+derive.eqb.main (indt T) Prefix C :- coq.mutual? T, !,
+  coq.mutual.members T TS,
+  derive.eqb.mutual.main T TS Prefix C.
+derive.eqb.main T Prefix C :- derive.eqb.main1 T Prefix C.
+
+func derive.eqb.main1 gref, string -> list (pred).
+derive.eqb.main1 (indt I) Prefix CL :- std.do! [
   std.assert! (eqType (indt I) FI) "this inductive is not supported",
 
   derive.eqb.eqbf.main FI FI [] [] R,
@@ -32,9 +38,11 @@ derive.eqb.main (indt I) Prefix CL :- std.do! [
   derive.eqb.eqbf.do-clause FI FI [] [] EQBF [] CL1,
   derive.eqb.eqb.do-clause FI FI [] [] EQB [] CL2,
   CL = [CL1,CL2,eqb-done (indt I)],
-  std.forall CL (x\ coq.elpi.accumulate _ "derive.eqb.db" (clause _ _ x)),
+  coq.elpi.accumulate _ "derive.eqb.db" (clause _ _ CL1),
+  coq.elpi.accumulate _ "derive.eqb.db" (clause _ (before "eqb-for:whd") CL2),
+  coq.elpi.accumulate _ "derive.eqb.db" (clause _ _ (eqb-done (indt I))),
 ].
-derive.eqb.main (const C) Prefix CL :- std.do! [
+derive.eqb.main1 (const C) Prefix CL :- std.do! [
   coq.env.const C (some T) _,
   std.assert! (eqb-for T T EQB) "cannot derive eqb",
   Name is Prefix ^ "eqb",
@@ -45,6 +53,140 @@ derive.eqb.main (const C) Prefix CL :- std.do! [
   std.forall CL (x\ coq.elpi.accumulate _ "derive.eqb.db" (clause _ (before "eqb-for:whd") x)),
 ].
 % derive.eqb.main (indc _) _ _ :- stop "eqrive.eqb cannot be called on constructors".
+
+namespace derive.eqb.mutual {
+
+% the block member, its type applied to the parameters seen so far (twice,
+% since value parameters are abstracted twice, as in the non mutual case),
+% the corresponding eqTypes and parameters (reversed)
+kind eqb-mutual-spec type.
+type eqb-mutual-spec inductive -> term -> term -> eqb.eqType -> eqb.eqType -> list term -> list term -> eqb-mutual-spec.
+
+func eqb-mutual-spec-of inductive -> eqb-mutual-spec.
+eqb-mutual-spec-of I (eqb-mutual-spec I (global (indt I)) (global (indt I)) FI FI [] []) :-
+  std.assert! (eqType (indt I) FI) "this inductive is not supported".
+
+func eqb-mutual-ty eqb-mutual-spec -> term.
+eqb-mutual-ty (eqb-mutual-spec _ ITI ITJ _ _ _ _) {{ lp:ITI -> lp:ITJ -> bool }}.
+
+func eqb-mutual-clause eqb-mutual-spec, term -> (pred).
+eqb-mutual-clause (eqb-mutual-spec _ ITI ITJ _ _ _ _) F (eqb-for ITI ITJ F).
+
+func eqb-mutual-body eqb-mutual-spec, term -> term.
+eqb-mutual-body (eqb-mutual-spec _ ITI ITJ FI FJ PI PJ) F (fun `x1` ITI (x1\ fun `x2` ITJ (x2\ Bo x1 x2))) :- std.do! [
+  derive.eqb.eqbf.main FI FJ PI PJ Eqbf,
+  @pi-decl `x1` ITI x1\
+  @pi-decl `x2` ITJ x2\
+    derive.eqb.eqb.do-match x1 ITI x2 ITJ {coq.mk-app Eqbf [F]} (Bo x1 x2)
+].
+
+func eqb-mutual-mfix-aux list eqb-mutual-spec, list eqb-mutual-spec, list term -> mfix-block.
+eqb-mutual-mfix-aux All [] RevF (mfix-bo Bodies) :- !,
+  std.rev RevF Funs,
+  std.map2 All Funs eqb-mutual-clause Clauses,
+  Clauses =!=> std.map2 All Funs eqb-mutual-body Bodies.
+eqb-mutual-mfix-aux All [S|SS] RevF (mfix-ty N 0 Ty Rest) :-
+  S = eqb-mutual-spec I _ _ _ _ _ _,
+  coq.gref->id (indt I) ID,
+  coq.id->name ID N,
+  eqb-mutual-ty S Ty,
+  @pi-decl N Ty f\ eqb-mutual-mfix-aux All SS [f|RevF] (Rest f).
+
+func eqb-mutual-mfix list eqb-mutual-spec, int -> term.
+eqb-mutual-mfix Specs Focus (mfix Focus 0 Block) :-
+  eqb-mutual-mfix-aux Specs Specs [] Block.
+
+func eqb-mutual-spec-apply-type-param eqb.trm, term, eqb-mutual-spec -> eqb-mutual-spec.
+eqb-mutual-spec-apply-type-param X A
+    (eqb-mutual-spec I ITI ITJ (eqb.type-param FI) (eqb.type-param FJ) PI PJ)
+    (eqb-mutual-spec I ITIA ITJA (FI X) (FJ X) [A|PI] [A|PJ]) :- !,
+  coq.mk-app ITI [A] ITIA,
+  coq.mk-app ITJ [A] ITJA.
+eqb-mutual-spec-apply-type-param _ _ _ _ :- stop "derive.eqb: mutual parameter mismatch".
+
+func eqb-mutual-spec-apply-value-param eqb.trm, term, eqb.trm, term, eqb-mutual-spec -> eqb-mutual-spec.
+eqb-mutual-spec-apply-value-param XX X YY Y
+    (eqb-mutual-spec I ITI ITJ (eqb.value-param _ FI) (eqb.value-param _ FJ) PI PJ)
+    (eqb-mutual-spec I ITIX ITJY (FI XX) (FJ YY) [X|PI] [Y|PJ]) :- !,
+  coq.mk-app ITI [X] ITIX,
+  coq.mk-app ITJ [Y] ITJY.
+eqb-mutual-spec-apply-value-param _ _ _ _ _ _ :- stop "derive.eqb: mutual parameter mismatch".
+
+func eqb-body-mutual-params list eqb-mutual-spec, int -> term.
+eqb-body-mutual-params ([eqb-mutual-spec _ _ _ (eqb.type-param _) _ _ _|_] as Specs) Focus R :- !,
+  R = {{ fun (a : Type) (eqA : a -> a -> bool) => lp:(Bo a eqA) }},
+  @pi-trm `a` {{ Type }} x\a\
+  @pi-decl `eqA` {{ lp:a -> lp:a -> bool }} eqA\
+    sigma Specs1\
+      std.map Specs (eqb-mutual-spec-apply-type-param x a) Specs1,
+      eqb-for a a eqA =>
+        eqb-body-mutual-params Specs1 Focus (Bo a eqA).
+eqb-body-mutual-params ([eqb-mutual-spec _ _ _ (eqb.value-param TYI _) (eqb.value-param TYJ _) _ _|_] as Specs) Focus R :- !,
+  R = {{ fun (x : lp:TI) (y : lp:TJ) => lp:(Bo x y) }},
+  feqb.trm->term TYI TI,
+  feqb.trm->term TYJ TJ,
+  @pi-trm `x` TI xx\x\
+  @pi-trm `y` TJ yy\y\
+    sigma Specs1\
+      std.map Specs (eqb-mutual-spec-apply-value-param xx x yy y) Specs1,
+      eqb-body-mutual-params Specs1 Focus (Bo x y).
+eqb-body-mutual-params Specs Focus R :-
+  eqb-mutual-mfix Specs Focus R.
+
+% the parameters can be of any kind, but there must be no index
+func eqb-supported-arity int, term ->.
+eqb-supported-arity 0 (sort _) :- !.
+eqb-supported-arity N (prod _ S F) :- N > 0, !, M is N - 1,
+  @pi-decl `_` S x\ eqb-supported-arity M (F x).
+
+func add-mutual-eqb-consts inductive, list eqb-mutual-spec, list eqb-mutual-spec, string, int -> list (pair inductive constant), list (pred).
+add-mutual-eqb-consts _ _ [] _ _ [] [] :- !.
+add-mutual-eqb-consts Selected All [S|SS] Prefix Focus [pr I C|Cs] [Clause, eqb-done (indt I)|CLs] :- std.do! [
+  S = eqb-mutual-spec I _ _ FI _ _ _,
+  eqb-body-mutual-params All Focus R,
+  std.assert-ok! (coq.typecheck R Ty) "derive.eqb generates illtyped mutual term",
+  derive.mutual.selected-prefix Selected Prefix I P,
+  Name is P ^ "eqb",
+  coq.ensure-fresh-global-id Name FName,
+  coq.env.add-const FName R Ty @transparent! C,
+  derive.eqb.eqb.do-clause FI FI [] [] (global (const C)) [] Clause,
+  coq.elpi.accumulate _ "derive.eqb.db" (clause _ (before "eqb-for:whd") Clause),
+  coq.elpi.accumulate _ "derive.eqb.db" (clause _ _ (eqb-done (indt I))),
+  Focus1 is Focus + 1,
+  add-mutual-eqb-consts Selected All SS Prefix Focus1 Cs CLs
+].
+
+func add-mutual-eqbf-consts inductive, list eqb-mutual-spec, string, list (pred) -> list (pred).
+add-mutual-eqbf-consts _ [] _ _ [] :- !.
+add-mutual-eqbf-consts Selected [S|SS] Prefix EqbClauses [CL1|CLs] :- std.do! [
+  S = eqb-mutual-spec I _ _ FI _ _ _,
+  EqbClauses =!=> derive.eqb.eqbf.main FI FI [] [] R,
+  std.assert-ok! (coq.typecheck R Ty) "derive.eqbf generates illtyped mutual term",
+  derive.mutual.selected-prefix Selected Prefix I P,
+  Name is P ^ "eqb_fields",
+  coq.ensure-fresh-global-id Name FName,
+  coq.env.add-const FName R Ty @transparent! C,
+  EqbClauses =!=> derive.eqb.eqbf.do-clause FI FI [] [] (global (const C)) [] CL1,
+  coq.elpi.accumulate _ "derive.eqb.db" (clause _ _ CL1),
+  add-mutual-eqbf-consts Selected SS Prefix EqbClauses CLs
+].
+
+func add-all-consts inductive, list inductive, string -> list (pred).
+add-all-consts Selected IS Prefix CL :- std.do! [
+  std.map IS eqb-mutual-spec-of Specs,
+  add-mutual-eqb-consts Selected Specs Specs Prefix 0 _ EqbCL,
+  add-mutual-eqbf-consts Selected Specs Prefix EqbCL EqbfCL,
+  std.append EqbfCL EqbCL CL
+].
+
+func main inductive, list inductive, string -> list (pred).
+main _ [] _ [] :- !.
+main Selected ([First|_] as IS) Prefix CL :- coq.env.indt First _ Lno Lno Arity _ _, eqb-supported-arity Lno Arity, !,
+  add-all-consts Selected IS Prefix CL.
+main _ [I|_] _ _ :-
+  coq.error "derive.eqb: mutual inductives with indexes or non uniform parameters are not supported" (indt I).
+
+}
 
 namespace derive.eqb.eqb {
 
@@ -117,8 +259,9 @@ do-clause (eqb.value-param _ AI) (eqb.value-param _ AJ) PI PJ F Todo (pi a b\ C 
     do-clause (AI x) (AJ x) [a|PI] [b|PJ] {coq.mk-app F [a,b]} Todo (C a b).
 
 do-clause (eqb.inductive Ind _) (eqb.inductive Ind _) PI PJ F Todo (eqb-for I J F :- Todo) :-
-  coq.mk-app (global (indt Ind)) {std.rev PI} I,
-  coq.mk-app (global (indt Ind)) {std.rev PJ} J.
+  coq.env.global (indt Ind) IndT,
+  coq.mk-app IndT {std.rev PI} I,
+  coq.mk-app IndT {std.rev PJ} J.
 
 
 }
@@ -241,8 +384,9 @@ do-clause (eqb.value-param _ AI) (eqb.value-param _ AJ) PI PJ F Todo (pi a b\ C 
     do-clause (AI x) (AJ x) [a|PI] [b|PJ] {coq.mk-app F [a,b]} Todo (C a b).
 
 do-clause (eqb.inductive Ind _) (eqb.inductive Ind _) PI PJ F Todo (pi ela\ eqb-fields I J (F1 ela) :- [C ela|Todo]) :- !,
-  coq.mk-app (global (indt Ind)) {std.rev PI} I,
-  coq.mk-app (global (indt Ind)) {std.rev PJ} J,
+  coq.env.global (indt Ind) IndT,
+  coq.mk-app IndT {std.rev PI} I,
+  coq.mk-app IndT {std.rev PJ} J,
   pi ela\
     (coq.mk-app F [ela] (F1 ela), C ela = eqb-for I J ela).
      
