@@ -1248,8 +1248,7 @@ let in_coq_fresh_annot_id ~depth ~names dbl state t =
 
 
 (* Section variables which are not available in the goals at hand, because
-   they were cleared (and possibly replaced by a proof variable with the same
-   name, e.g. by [specialize (secvar x)]). They are not part of the (implicit)
+   they were cleared. They are not part of the (implicit)
    section part of the context of elpi goals and evars. *)
 let hidden_section_vars = S.declare_component ~name:"rocq-elpi:hidden-section-variables" ~descriptor:interp_state
   ~pp:(fun fmt s -> Format.fprintf fmt "%a" Pp.pp_with (Pp.prlist_with_sep Pp.spc Id.print (Id.Set.elements s)))
@@ -1748,10 +1747,6 @@ let restrict_conv_context live_db state { proof; proof_len; local; name2db; env;
     else ctx, EConstr.mkProp :: s) local |>
   fun (x,_) -> x
 
-(* The proof part of the context of an evar: we can't simply filter out
-   hypotheses named as section variables, since a section variable can be
-   cleared and replaced by a proof variable with the same name (e.g.
-   [specialize (secvar x)]) *)
 let proof_context_of_evar_info ~env info =
   snd (split_section_named_context ~global_env:env (Evd.evar_filtered_hyps info))
 
