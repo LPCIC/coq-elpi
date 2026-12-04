@@ -180,9 +180,9 @@ val goal2lp : depth:int -> constraints -> State.t -> full conv_context -> Evar.t
 val unspec2opt : 'a Elpi.Builtin.unspec -> 'a option
 val opt2unspec : 'a option -> 'a Elpi.Builtin.unspec
 
-val in_elpi_gr : check:bool -> depth:int -> State.t -> Names.GlobRef.t -> term
-val in_elpi_poly_gr : check:bool -> depth:int -> State.t -> Names.GlobRef.t -> term -> term
-val in_elpi_poly_gr_instance : check:bool -> depth:int -> State.t -> Names.GlobRef.t -> UVars.Instance.t -> term
+val in_elpi_gr : depth:int -> State.t -> Names.GlobRef.t -> term
+val in_elpi_poly_gr : depth:int -> State.t -> Names.GlobRef.t -> term -> term
+val in_elpi_poly_gr_instance : depth:int -> State.t -> Names.GlobRef.t -> UVars.Instance.t -> term
 val in_elpi_flex_sort : term -> term
 val in_elpi_sort : depth:int -> 'a conv_context -> constraints -> state -> Sorts.t -> state * term * Conversion.extra_goals
 val in_elpi_prod : annot_name -> term -> term -> term
