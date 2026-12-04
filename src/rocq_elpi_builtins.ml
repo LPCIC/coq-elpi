@@ -1378,6 +1378,22 @@ let mk_ltac_in_term ?loc tac =
   CAst.make ?loc @@ Constrexpr.CGenarg (Raw (wit_ltac_in_term, tac))
 [%%endif]
 
+[%%if coq = "9.0" || coq = "9.1" || coq = "9.2" || coq = "9.3"]
+let gramlib_before_10 = Gramlib.Gramext.Before "10"
+let gramlib_rule rule action =
+  [ (None, None, [ Procq.Production.make
+                     (Procq.Rule.next rule (Procq.Symbol.list0 (Procq.Symbol.nterm Procq.Constr.arg)))
+                     action
+  ])]
+[%%else]
+let gramlib_before_10 = Gramlib.Grammar.Before "10"
+let gramlib_rule rule action =
+  [ (None, [ Procq.Production.make
+               (Procq.Rule.next rule (Procq.Symbol.list0 (Procq.Symbol.nterm Procq.Constr.arg)))
+               action
+  ])]
+[%%endif]
+
 let cache_abbrev_for_tac { abbrev_name; tac_name = tacname; tac_fixed_args = more_args } =
   let action args loc =
   let open Ltac_plugin in
@@ -1410,11 +1426,7 @@ let cache_abbrev_for_tac { abbrev_name; tac_name = tacname; tac_fixed_args = mor
   (* HACK!!! changes the grammar but is called in interp phase *)
   with_hack_synterp (fun () ->
   grammar_extend Procq.Constr.term (Procq.Fresh
-    (Gramlib.Gramext.Before "10",
-     [ (None, None, [ Procq.Production.make
-      (Procq.Rule.next rule (Procq.Symbol.list0 (Procq.Symbol.nterm Procq.Constr.arg)))
-      action
-    ])])))
+    (gramlib_before_10, gramlib_rule rule action)))
     ()
 
 let subst_abbrev_for_tac (subst, { abbrev_name; tac_name; tac_fixed_args }) = {
