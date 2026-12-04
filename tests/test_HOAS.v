@@ -1,5 +1,65 @@
 From elpi Require Import elpi.
 
+(* A section variable can be cleared from a goal and replaced by a proof
+   variable with the same name, e.g. by specialize *)
+Elpi Tactic hole_under_binder.
+Elpi Accumulate lp:{{
+  solve G GL :- refine {{ fun x : nat => _ }} G GL.
+}}.
+
+Section s.
+  Variable A : Type.
+  Variable a : A.
+  Hypothesis HP : forall n : nat, n = n.
+  Variable b : A.
+
+  Goal nat -> True.
+  Proof.
+    specialize (HP 0).
+    elpi hole_under_binder.
+    Check HP : 0 = 0.
+    Fail pose proof (HP 1) as H1.
+    exact I.
+  Qed.
+
+  Goal nat -> a = a.
+  Proof.
+    clear b.
+    specialize (HP 0).
+    elpi hole_under_binder.
+    Check HP : 0 = 0.
+    Fail Check b.
+    reflexivity.
+  Qed.
+
+End s.
+
+(* Same, but the section variable is specialized by Ltac code called by
+   the elpi tactic *)
+Ltac spec_HP H := specialize (H 0).
+Elpi Tactic ltac_then_hole_under_binder.
+Elpi Accumulate lp:{{
+  solve (goal _ _ _ _ [trm H] as G) GL :-
+    coq.ltac.call "spec_HP" [trm H] G [G1],
+    coq.ltac.open (refine {{ fun x : nat => _ }}) G1 GL.
+}}.
+
+Section s2.
+  Variable A : Type.
+  Variable a : A.
+  Hypothesis HP : forall n : nat, n = n.
+  Variable b : A.
+
+  Goal nat -> True.
+  Proof.
+    elpi ltac_then_hole_under_binder (HP).
+    Check HP : 0 = 0.
+    Fail pose proof (HP 1) as H1.
+    exact I.
+  Qed.
+
+End s2.
+
 Elpi Tactic test1.
 Elpi Accumulate lp:{{
 
