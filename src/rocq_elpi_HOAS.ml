@@ -766,8 +766,8 @@ let assert_in_elpi_gref_consistent ~poly gr =
 ;;
 
 
-let in_elpi_gr ~depth s r =
-  assert_in_elpi_gref_consistent ~poly:false r;
+let in_elpi_gr ~check ~depth s r =
+  if check then assert_in_elpi_gref_consistent ~poly:false r;
   try
     GrefCache.find cache r
   with Not_found ->
@@ -788,8 +788,8 @@ let in_elpiast_gr ~loc r =
   assert_in_elpi_gref_consistent ~poly:false r;
   A.mkAppGlobal ~loc  ~hdloc:loc globalc (in_elpiast_gref ~loc r) []
 
-let in_elpi_poly_gr ~depth s r i =
-  assert_in_elpi_gref_consistent ~poly:true r;
+let in_elpi_poly_gr ~check ~depth s r i =
+  if check then assert_in_elpi_gref_consistent ~poly:true r;
   let open API.Conversion in
   let s, t, gl = gref.embed ~depth s r in
   assert (gl = []);
@@ -800,12 +800,12 @@ let in_elpiast_poly_gr ~loc r i =
   let t = in_elpiast_gref ~loc r in
   A.mkAppGlobal ~loc ~hdloc:loc pglobalc t [i]
 
-let in_elpi_poly_gr_instance ~depth s r i =
-  assert_in_elpi_gref_consistent ~poly:true r;
+let in_elpi_poly_gr_instance ~check ~depth s r i =
+  if check then assert_in_elpi_gref_consistent ~poly:true r;
   let open API.Conversion in
   let s, i, gl = uinstance.embed ~depth s i in
   assert (gl = []);
-  in_elpi_poly_gr ~depth s r i
+  in_elpi_poly_gr ~check:false ~depth s r i
 
 let in_elpiast_poly_gr_instance ~loc r i =
   assert_in_elpi_gref_consistent ~poly:true r;
@@ -1792,7 +1792,7 @@ let rec constr2lp coq_ctx ~calldepth ~depth state t =
           try state, E.mkConst @@ Names.Id.Map.find n coq_ctx.name2db
           with Not_found ->
             assert(List.mem n coq_ctx.section);
-            state, in_elpi_gr ~depth state (G.VarRef n)
+            state, in_elpi_gr ~check:false ~depth state (G.VarRef n)
          end
     | C.Meta _ -> nYI "constr2lp: Meta"
     | C.Evar (k,args) ->
@@ -1838,18 +1838,18 @@ let rec constr2lp coq_ctx ~calldepth ~depth state t =
          let state, args = CArray.fold_left_map (aux ~depth env) state args in
          state, in_elpi_app ~depth hd args
     | C.Const(c,i) when Global.is_polymorphic (G.ConstRef c) ->
-         state, in_elpi_poly_gr_instance ~depth state (G.ConstRef c) (EC.EInstance.kind sigma i)
+         state, in_elpi_poly_gr_instance ~check:false ~depth state (G.ConstRef c) (EC.EInstance.kind sigma i)
     | C.Const(c,i) ->
-         state, in_elpi_gr ~depth state (G.ConstRef c)
+         state, in_elpi_gr ~check:false ~depth state (G.ConstRef c)
     | C.Ind (ind, i) when Global.is_polymorphic (G.IndRef ind) ->
-         state, in_elpi_poly_gr_instance ~depth state (G.IndRef ind) (EC.EInstance.kind sigma i)
+         state, in_elpi_poly_gr_instance ~check:false ~depth state (G.IndRef ind) (EC.EInstance.kind sigma i)
     | C.Ind (ind, i) ->
-         state, in_elpi_gr ~depth state (G.IndRef ind)
+         state, in_elpi_gr ~check:false ~depth state (G.IndRef ind)
     | C.Construct (construct, i) when Global.is_polymorphic (G.ConstructRef construct) ->
          let gref = G.ConstructRef construct in
-         state, in_elpi_poly_gr_instance ~depth state gref (EC.EInstance.kind sigma i)
+         state, in_elpi_poly_gr_instance ~check:false ~depth state gref (EC.EInstance.kind sigma i)
     | C.Construct (construct, i) ->
-         state, in_elpi_gr ~depth state (G.ConstructRef construct)
+         state, in_elpi_gr ~check:false ~depth state (G.ConstructRef construct)
     | C.Case(ci, u, pms, rt, iv, t, bs) ->
          let (_, (rt,_), _, t, bs) = EConstr.expand_case env sigma (ci, u, pms, rt, iv, t, bs) in
          let state, t = aux ~depth env state t in
