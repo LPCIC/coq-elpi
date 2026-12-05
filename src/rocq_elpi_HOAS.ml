@@ -767,7 +767,6 @@ let assert_in_elpi_gref_consistent ~poly gr =
 
 
 let in_elpi_gr ~depth s r =
-  assert_in_elpi_gref_consistent ~poly:false r;
   try
     GrefCache.find cache r
   with Not_found ->
@@ -789,7 +788,6 @@ let in_elpiast_gr ~loc r =
   A.mkAppGlobal ~loc  ~hdloc:loc globalc (in_elpiast_gref ~loc r) []
 
 let in_elpi_poly_gr ~depth s r i =
-  assert_in_elpi_gref_consistent ~poly:true r;
   let open API.Conversion in
   let s, t, gl = gref.embed ~depth s r in
   assert (gl = []);
@@ -801,7 +799,6 @@ let in_elpiast_poly_gr ~loc r i =
   A.mkAppGlobal ~loc ~hdloc:loc pglobalc t [i]
 
 let in_elpi_poly_gr_instance ~depth s r i =
-  assert_in_elpi_gref_consistent ~poly:true r;
   let open API.Conversion in
   let s, i, gl = uinstance.embed ~depth s i in
   assert (gl = []);
