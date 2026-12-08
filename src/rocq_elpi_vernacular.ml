@@ -412,9 +412,9 @@ let run_in_program ~loc ?(program = current_program ()) ?(st_setup=fun _ x -> x)
   let print ~atts ~loc ~name ~args output =
     skip ~ph:atts (print ~loc ~name ~args) output
 
-  let create_command ~atts:(raw_args) ~loc n =
-    let raw_args = Option.default false raw_args in
-    P.declare_program n (Command { raw_args });
+  let create_command ~atts:(args_mode) ~loc n =
+    let args_mode = Option.default Elaborated args_mode in
+    P.declare_program n (Command { args_mode });
     P.init_command n ~loc;
     set_current_program (snd n)
 
@@ -423,9 +423,9 @@ let run_in_program ~loc ?(program = current_program ()) ?(st_setup=fun _ x -> x)
     if P.stage = Summary.Stage.Interp then P.init_tactic n ~loc;
     set_current_program (snd n)
 
-  let create_program ~atts:(raw_args) ~loc n ~init =
-    let raw_args = Option.default false raw_args in
-    P.declare_program n (Program { raw_args });
+  let create_program ~atts:(args_mode) ~loc n ~init =
+    let args_mode = Option.default Elaborated args_mode in
+    P.declare_program n (Program { args_mode });
     if P.stage = Summary.Stage.Interp then begin
       P.init_program n ~loc init;
     end;
@@ -460,7 +460,7 @@ end
 
 module type Common = sig
   val get_and_compile :
-    loc:Loc.t -> qualified_name -> (Elpi.API.Compile.program * bool) option
+    loc:Loc.t -> qualified_name -> (Elpi.API.Compile.program * args_mode) option
   val run : loc:Loc.t ->
     Elpi.API.Compile.program ->
      query ->
@@ -482,8 +482,8 @@ module type Common = sig
   val bound_steps   : atts:phase option -> int -> unit
   val print         : atts:phase option -> loc:Loc.t -> name:qualified_name -> args:string list -> string -> unit
 
-  val create_program : atts:bool option -> loc:Loc.t -> program_name -> init:(Elpi.API.Ast.Loc.t * string) -> unit
-  val create_command : atts:bool option -> loc:Loc.t -> program_name -> unit
+  val create_program : atts:args_mode option -> loc:Loc.t -> program_name -> init:(Elpi.API.Ast.Loc.t * string) -> unit
+  val create_command : atts:args_mode option -> loc:Loc.t -> program_name -> unit
   val create_tactic : loc:Loc.t -> program_name -> unit
   val create_db : atts:phase option -> loc:Loc.t -> program_name -> init:(Elpi.API.Ast.Loc.t * string) -> unit
   val create_file : atts:phase option -> loc:Loc.t -> program_name -> init:(Elpi.API.Ast.Loc.t * string) -> unit
@@ -499,7 +499,7 @@ module Synterp = struct
       [ET.mkApp mainc (EU.list_to_lp_list args) []]
   
   let run_program ~loc name ~atts args =
-    get_and_compile ~loc name |> Option.map (fun (program, raw_args) ->
+    get_and_compile ~loc name |> Option.map (fun (program, _args_mode) ->
       let initial_synterp_state = Vernacstate.Synterp.freeze () in
       let query state =
         let loc = Rocq_elpi_utils.of_coq_loc loc in
@@ -552,7 +552,7 @@ module Interp = struct
 
   
   let run_program ~loc name ~main ~atts ~syndata ?sigma args more_args =
-    get_and_compile ~loc name |> Option.map (fun (program, raw_args) ->
+    get_and_compile ~loc name |> Option.map (fun (program, args_mode) ->
       let env = Global.env () in
       let sigma = match sigma with Some x -> x | None -> Evd.from_env env in
       let args = args
@@ -570,7 +570,7 @@ module Interp = struct
         let state = Rocq_elpi_HOAS.set_initial_sigma state sigma in
         let depth = 0 in
         let state, args, gls = EU.map_acc
-          (Rocq_elpi_arg_HOAS.in_elpi_cmd ~loc ~depth ~base:(Rocq_elpi_glob_quotation.Query program) ~raw:raw_args
+          (Rocq_elpi_arg_HOAS.in_elpi_cmd ~loc ~depth ~base:(Rocq_elpi_glob_quotation.Query program) ~mode:args_mode
             Rocq_elpi_HOAS.(upcast @@ empty_conv_context ~options:(default_options ()) state))
           state args in
         let loc = Rocq_elpi_utils.of_coq_loc loc in
@@ -747,7 +747,10 @@ let run_tactic_common ~loc program ~main ?(atts=[]) () =
     | API.Execute.Success solution -> Rocq_elpi_HOAS.tclSOLUTION2EVD ~eta_contract_solution:false sigma solution gls
     | API.Execute.NoMoreSteps -> CErrors.user_err Pp.(str "elpi run out of steps")
     | API.Execute.Failure -> elpi_fails program
-    | exception (Rocq_elpi_utils.LtacFail (level, msg)) -> tclFAILn level msg
+    | exception (Rocq_elpi_utils.LtacFail (level, msg) as e) ->
+        (* the info carries the location given by @located! *)
+        let _, info = Exninfo.capture e in
+        tclFAILn ~info level msg
     | exception (CErrors.UserError _ as e) -> let e = Exninfo.capture e in Exninfo.iraise e
     | exception e when CErrors.noncritical e -> let e = Exninfo.capture e in (Feedback.msg_debug Pp.(str "elpi lets escape exception: " ++ CErrors.iprint e); Exninfo.iraise e))
   tclIDTAC

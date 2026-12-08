@@ -54,6 +54,10 @@ func swap bool, (func A, A -> ), A, A -> .
 swap tt F A B :- F B A.
 swap ff F A B :- F A B.
 
+% source locations
+unif (located X _) C T D M U :- !, unif X C T D M U.
+unif X C (located T _) D M U :- !, unif X C T D M U.
+
 % flexible cases
 unif (uvar V L) [] T D _ _ :- get-option "unif:greedy" tt, !, bind-list L {unwind T D} V, !.
 unif (uvar V L) [] T D _ _ :-                              !, bind-list L {unwind T D} V.
@@ -163,6 +167,7 @@ unify-list-eq L1 L2 :- unify-list L1 L2.
 
 % We use a keyd discipline, i.e. we only bind terms with a rigid head
 pred key term.
+key (located X _) :- !, key X.
 key (global _) :- !.
 key (pglobal _ _) :- !.
 key C :- name C, !.
@@ -187,6 +192,7 @@ bind-list [ _ |VS] T R :- !, pi x\ bind-list VS T (R x).
 pred bind term -> term.
 bind X Y :- name X, X = Y, !.
 bind X Y :- name X, def X _ _ T, !, bind T Y.
+bind (located X L) (located Y L) :- !, bind X Y.
 bind (global _ as C) C :- !.
 bind (pglobal _ _ as C) C :- !.
 bind (sort _ as C) C :- !.
@@ -216,11 +222,13 @@ pred bidir-app term, term, list term -> term.
 bidir-app _ _ _ _.
 
 pred saturate-dummy term -> term.
+saturate-dummy (located (prod _ _ _ as X) _) R :- !, saturate-dummy X R.
 saturate-dummy (prod _ _ F) R :- pi x\ saturate-dummy (F x) R.
 saturate-dummy X X.  
 
 pred ensure-prod.aux list A, term -> term, bool.
 ensure-prod.aux [] X X _.
+ensure-prod.aux ([_|_] as Args) (located X _) R NU :- !, ensure-prod.aux Args X R NU.
 ensure-prod.aux [_|Args] (prod N S T) (prod N S T1) NU :- !,
   pi x\ ensure-prod.aux Args (T x) (T1 x) NU.
 ensure-prod.aux [_|Args] uvar (prod Name_ Src_ R) tt :- !,
@@ -246,6 +254,9 @@ eat-prod [] Hd Prod Adone Res ResTy :- !,
   unify-eq Res {coq.mk-app Hd Args},
   unify-leq Prod ResTy.
 
+eat-prod ([_|_] as Args) Hd (located Prod _) Adone Res ResTy :- !,
+  eat-prod Args Hd Prod Adone Res ResTy.
+
 % XXX why not unif?
 eat-prod [A|AS] Hd (prod _ Src Tgt as Prod) Adone Res ResTy :-
   bidir-app Hd Prod Adone ResTy,
@@ -255,6 +266,8 @@ eat-prod [A|AS] Hd (prod _ Src Tgt as Prod) Adone Res ResTy :-
 
 :if "DBG:of"
 of X Tx Rx :- coq.say {counter "run"} "of" X Tx Rx, fail.
+
+of (located X L) Tx (located R L) :- !, of X Tx R.
 
 of X Tx R :- name X, (decl X _ T ; def X _ T _), unify-leq T Tx, R = X.
 
@@ -342,6 +355,7 @@ func utc % Uniqueness of typing
 utc [] T1 [] T2 (std.once(unify-eq T1V T2)) :- !, copy T1 T1V.
 utc [N|NS] T1 [V|VS] T2 C :- !, (copy N V :- !) => utc NS T1 VS T2 C.
 utc [] T1 VS T2 C :- !, utc [] {coq.subst-prod VS T1} [] T2 C. % FIXME: reduction
+utc ([_|_] as NS) (located T1 _) [] T2 C :- !, utc NS T1 [] T2 C.
 utc [_|NS] (prod _ _ F) [] T2 C :- !,                      % FIXME: reduction
   assert! (pi x\ F x = F1) "restriction bug", utc NS F1 [] T2 C.
 
@@ -365,12 +379,14 @@ constraint declare-evar evar decl def cache rm-evar {
 
 % typing match %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 func mk-rty list term, term, term -> term.
+mk-rty ARGS HD (located T _) R :- !, mk-rty ARGS HD T R.
 mk-rty ARGS HD (prod N S T) (fun N S F) :- !,
   pi x\ mk-rty [x|ARGS] HD (T x) (F x).
 mk-rty ARGS HD _ (fun _ IndApp _FRESH) :-
   coq.mk-app HD {rev ARGS} IndApp.
 
 pred mk-bty term, int, term, constructor -> term.
+mk-bty Rty Lno (located T _) Ki R :- !, mk-bty Rty Lno T Ki R.
 mk-bty Rty Lno (prod N S T) Ki (prod N S B) :- !,
   pi x\ mk-bty Rty Lno (T x) Ki (B x).
 mk-bty Rty Lno T Ki AppRtyNorm :-

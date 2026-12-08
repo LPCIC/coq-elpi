@@ -183,7 +183,7 @@ type db = {
   units : Names.KNset.t;
 }
 
-type nature = Command of { raw_args : bool } | Tactic | Program of { raw_args : bool }
+type nature = Command of { args_mode : Rocq_elpi_utils.args_mode } | Tactic | Program of { args_mode : Rocq_elpi_utils.args_mode }
 
 type program = {
   sources_rev : qualified_name Code.t;
@@ -269,7 +269,7 @@ module type Programs = sig
   val db_inspect : qualified_name -> int
 
   val get_and_compile_existing_db : loc:Loc.t -> qualified_name -> Compile.program
-  val get_and_compile : loc:Loc.t -> ?even_if_empty:bool -> qualified_name -> (Compile.program * bool) option
+  val get_and_compile : loc:Loc.t -> ?even_if_empty:bool -> qualified_name -> (Compile.program * Rocq_elpi_utils.args_mode) option
 
 
 end
@@ -888,7 +888,7 @@ let compile ~loc src =
   in
     compile_code src
 
-let get_and_compile ~loc ?even_if_empty name : (EC.program * bool) option =
+let get_and_compile ~loc ?even_if_empty name : (EC.program * Rocq_elpi_utils.args_mode) option =
   let t = Unix.gettimeofday () in
   let res = code ?even_if_empty name |> Option.map (fun src ->
     (* Format.eprintf "compile %a = %a" pp_qualified_name name (Code.pp Chunk.pp) src; *)
@@ -897,12 +897,12 @@ let get_and_compile ~loc ?even_if_empty name : (EC.program * bool) option =
     let old_hash = try SLMap.find name !programs_tip with Not_found -> 0 in
     programs_tip := SLMap.add name new_hash !programs_tip;
     let prog = recache_code 0 old_hash new_hash prog src in
-    let raw_args =
+    let args_mode =
       match get_nature name with
-      | Command { raw_args } -> raw_args
-      | Program { raw_args } -> raw_args
-      | Tactic -> true in
-      (prog, raw_args)) in
+      | Command { args_mode } -> args_mode
+      | Program { args_mode } -> args_mode
+      | Tactic -> Rocq_elpi_utils.Raw in
+      (prog, args_mode)) in
     Rocq_elpi_utils.elpitime (fun _ -> Pp.(str(Printf.sprintf "Elpi: get_and_compile %1.4f" (Unix.gettimeofday () -. t))));
     res
 

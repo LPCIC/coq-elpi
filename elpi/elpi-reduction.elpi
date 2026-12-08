@@ -21,6 +21,9 @@ func coq.mk-app-uvar any, list term -> term.
 shorten std.{append, nth, drop}.
 
 coq.mk-app HD [] HD :- !.
+coq.mk-app (located (app _ as HD) _) Args R :- !, coq.mk-app HD Args R.
+coq.mk-app (located (fun _ _ _ as HD) _) Args R :- !, coq.mk-app HD Args R.
+coq.mk-app (located (let _ _ _ _ as HD) _) Args R :- !, coq.mk-app HD Args R.
 coq.mk-app (app L) Args R :- !, append L Args LArgs, R = app LArgs.
 coq.mk-app (fun _ _ F) [A|Args] R :- !, coq.mk-app (F A) Args R.
 coq.mk-app (let _ _ A F) Args R :- !, coq.mk-app (F A) Args R.
@@ -38,6 +41,7 @@ nth-stack N [X|XS] [X|Before] At After :-
   M is N - 1, nth-stack M XS Before At After.
 
 % whd beta-iota-delta-zeta, main code
+whd (located T _) C X XC :- !, whd T C X XC.
 whd (app [Hd|Args]) C X XC :- !, whd Hd {append Args C} X XC.
 whd (fun _ _ _ as X) [] X [] :- !.
 whd (fun N T F) [B|C] X XC :- !,
@@ -78,6 +82,7 @@ mcofix-unroll (mcofix-bo Bs) _ _ Fixno R :-
 
 % assert A reduces to a constructor
 func whd-indc-val term, stack -> constructor, stack.
+whd-indc-val (located T _) C GR KA :- !, whd-indc-val T C GR KA.
 whd-indc-val (global (indc GR)) C GR C :- !.
 whd-indc-val (pglobal (indc GR) _) C GR C :- !.
 whd-indc-val (cofix _ _ F as Self) C GR KA :- !,
@@ -134,11 +139,13 @@ cache-whd N K V :- cache N VN, var VN, !, whd V [] X XC, unwind X XC VN, K = VN.
 cache-whd N K _ :- cache N K, !.
 cache-whd N _ _ :- coq.error "anomaly: def with no cache:" {coq.term->string N}.
 
+hd-beta (located T _) S X C :- !, hd-beta T S X C.
 hd-beta (app [Hd|Args]) S X C :- !, hd-beta Hd {append Args S} X C.
 hd-beta (fun _ _ F) [A|AS] X C :- !, hd-beta (F A) AS X C.
 :name "hd-beta:end"
 hd-beta X C X C.
 
+hd-beta-zeta (located T _) S X C :- !, hd-beta-zeta T S X C.
 hd-beta-zeta (app [Hd|Args]) S X C :- !, hd-beta-zeta Hd {append Args S} X C.
 hd-beta-zeta (fun _ _ F) [A|AS] X C :- !, hd-beta-zeta (F A) AS X C.
 hd-beta-zeta (let _ _ B F) AS X C :- !, hd-beta-zeta (F B) AS X C.

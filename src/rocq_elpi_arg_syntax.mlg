@@ -199,8 +199,25 @@ let proof_attribute : EA.proof option Attributes.attribute =
 let skip_and_synterp_attributes = Attributes.Notations.(skip_attribute ++ synterp_attribute)
 let scope_and_skip_and_synterp_attributes = Attributes.Notations.(scope_attribute ++ skip_attribute ++ synterp_attribute)
 
+(* #[arguments(raw)] or #[arguments(raw(located))], the legacy
+   #[arguments(raw=yes|no)] is still accepted *)
+let args_mode_parser : U.args_mode Attributes.key_parser = fun ?loc prev value ->
+  let open Attributes in
+  assert_once ?loc ~name:"arguments(raw)" prev;
+  let is_ident s q =
+    Libnames.qualid_is_ident q && Names.Id.to_string (Libnames.qualid_basename q) = s in
+  match value with
+  | VernacFlagEmpty -> U.Raw
+  | VernacFlagLeaf (FlagQualid q) when is_ident "yes" q -> U.Raw
+  | VernacFlagLeaf (FlagQualid q) when is_ident "no" q -> U.Elaborated
+  | VernacFlagList [ { CAst.v = ("located", VernacFlagEmpty) } ] -> U.RawLocated
+  | _ ->
+      CErrors.user_err ?loc
+        Pp.(str "Invalid syntax " ++ pr_vernac_flag (CAst.make ?loc ("raw", value)) ++
+            str ", use #[arguments(raw)] or #[arguments(raw(located))]")
+
 let raw_args_attributes =
-  Attributes.(qualify_attribute "arguments" (bool_attribute ~name:"raw"))
+  Attributes.(qualify_attribute "arguments" (attribute_of_list ["raw", args_mode_parser]))
 
 let validate_attributes a flags =
   let extra, raw_args = Attributes.parse_with_extra a flags in

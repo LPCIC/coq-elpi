@@ -52,6 +52,39 @@ let string_of_ppcmds options pp =
   Format.pp_print_flush fmt ();
   Buffer.contents b
 
+(* The message of a pretyping error, prefixed by its location (if any) in the
+   format used by Elpi, e.g. File "./foo.v", line 3, column 4, characters 30-33:
+   See coq.diagnostic->loc *)
+let string_of_pretype_error options e env sigma err =
+  let _, info = Exninfo.capture e in
+  let msg = Himsg.explain_pretype_error env sigma err in
+  let msg =
+    match Loc.get_loc info with
+    | Some loc -> Pp.(str (API.Ast.Loc.show (Rocq_elpi_utils.of_coq_loc loc)) ++ fnl () ++ msg)
+    | None -> msg in
+  string_of_ppcmds options msg
+
+(* Parses the location header of a message, as printed by Elpi's Ast.Loc.pp, eg
+     File "./foo.v", line 3, column 4, characters 30-33:
+   and returns the location and the rest of the message *)
+let loc_header_rex =
+  Str.regexp "File \"\\([^\"]*\\)\", line \\([0-9]+\\), column \\([0-9]+\\), characters \\([0-9]+\\)-\\([0-9]+\\):\n?"
+
+let parse_loc_header s =
+  if Str.string_match loc_header_rex s 0 then
+    let g n = Str.matched_group n s in
+    let source_start = int_of_string (g 4) in
+    let loc = {
+      API.Ast.Loc.client_payload = None;
+      source_name = g 1;
+      line = int_of_string (g 2);
+      line_starts_at = source_start - int_of_string (g 3);
+      source_start;
+      source_stop = int_of_string (g 5);
+    } in
+    Some loc, Str.string_after s (Str.match_end ())
+  else None, s
+
 
 [%%if coq = "9.0" || coq = "9.1"]
 let with_pp_options o f =
@@ -411,7 +444,8 @@ let cmd_arg : (cmd_arg, Rocq_elpi_HOAS.full Rocq_elpi_HOAS.conv_context, API.Dat
   embed = (fun ~depth coq_ctx _ state { raw; arg } ->
     let base = Option.get @@ State.get base state in
     let loc = to_coq_loc @@ State.get Rocq_elpi_builtins_synterp.invocation_site_loc state in
-    Rocq_elpi_arg_HOAS.in_elpi_cmd ~loc ~depth ~base:(Rocq_elpi_glob_quotation.Runtime base) coq_ctx state ~raw arg);
+    Rocq_elpi_arg_HOAS.in_elpi_cmd ~loc ~depth ~base:(Rocq_elpi_glob_quotation.Runtime base) coq_ctx state
+      ~mode:(if raw then Rocq_elpi_utils.Raw else Rocq_elpi_utils.Elaborated) arg);
   readback = (fun ~depth _ _ _ t -> raise (Conv.TypeErr(Conv.TyName "argument",depth,t)));
   constants = [];
 }
@@ -1804,10 +1838,15 @@ let dep1 ?inside sigma gr =
 let universe_level_set, universe_level_set_decl =
   B.ocaml_set_conv ~name:"coq.univ.variable.set" universe_level_variable (module UnivLevelSet)
 
+(* the location set with @located! *)
+let located_option (options : options) =
+  Option.map Rocq_elpi_utils.to_coq_loc options.located
+
 let coq_print pp msg_f =
-  (fun args ~depth _hyps _constraints state ->
+  (fun args ~depth options _constraints state ->
      let pp = pp ~depth in
-     msg_f Pp.(str (pp2string (P.list ~boxed:true pp " ") args));
+     let loc = located_option options in
+     msg_f ?loc Pp.(str (pp2string (P.list ~boxed:true pp " ") args));
      state, (), [])
 
 (*****************************************************************************)
@@ -1981,42 +2020,36 @@ let coq_misc_builtins =
     LPDoc "-- Misc ---------------------------------------------------------";
 
   MLCode(Pred("coq.info",
-    VariadicIn(unit_ctx, !> B.any, "Prints an info message"),
+    VariadicIn(Rocq_elpi_builtins_synterp.options, !> B.any, "Prints an info message. Supported attributes:\n- @located! (default: none)"),
     coq_print pp Feedback.msg_info
   ),
   DocAbove);
 
   MLCode(Pred("coq.notice",
-    VariadicIn(unit_ctx, !> B.any, "Prints a notice message"),
+    VariadicIn(Rocq_elpi_builtins_synterp.options, !> B.any, "Prints a notice message. Supported attributes:\n- @located! (default: none)"),
     coq_print pp Feedback.msg_notice
   ),
   DocAbove);
 
   MLCode(Pred("coq.say",
-    VariadicIn(unit_ctx, !> B.any, "Prints a notice message"),
+    VariadicIn(Rocq_elpi_builtins_synterp.options, !> B.any, "Prints a notice message. Supported attributes:\n- @located! (default: none)"),
     coq_print pp Feedback.msg_notice
   ),
   DocAbove);
 
   MLCode(Pred("coq.debug",
-    VariadicIn(unit_ctx, !> B.any, "Prints a debug message"),
+    VariadicIn(Rocq_elpi_builtins_synterp.options, !> B.any, "Prints a debug message. Supported attributes:\n- @located! (default: none)"),
     coq_print pp Feedback.msg_debug
   ),
   DocAbove);
 
   MLCode(Pred("coq.warn",
-    VariadicIn(unit_ctx, !> B.any, "Prints a generic warning message"),
-  (fun args ~depth _hyps _constraints state ->
+    VariadicIn(Rocq_elpi_builtins_synterp.options, !> B.any, {|Prints a generic warning message.
+Supported attributes:
+- @located! (default: none)|}),
+  (fun args ~depth options _constraints state ->
      let pp = pp ~depth in
-     let loc, args =
-       if args = [] then None, args
-       else
-         let x, args = List.hd args, List.tl args in
-         match E.look ~depth x with
-         | E.CData loc when API.RawOpaqueData.is_loc loc ->
-           Some (Rocq_elpi_utils.to_coq_loc (API.RawOpaqueData.to_loc loc)), args
-         | _ -> None, x :: args
-     in
+     let loc = located_option options in
      warning ?loc (pp2string (P.list ~boxed:true pp " ") args);
      state, (), []
      )),
@@ -2025,11 +2058,13 @@ let coq_misc_builtins =
   MLCode(Pred("coq.warning",
     In(B.string,"Category",
     In(B.string,"Name",
-    VariadicIn(unit_ctx, !> B.any, {|
+    VariadicIn(Rocq_elpi_builtins_synterp.options, !> B.any, {|
 Prints a warning message with a Name and Category which can be used
 to silence this warning or turn it into an error. See coqc -w command
-line option|}))),
-  (fun category_name name args ~depth _hyps _constraints state ->
+line option.
+Supported attributes:
+- @located! (default: none)|}))),
+  (fun category_name name args ~depth options _constraints state ->
      let category = match CWarnings.get_category category_name with
        | There c -> c
        | OtherType -> CErrors.anomaly Pp.(str category_name ++ str "is a warning, not a warning category.")
@@ -2042,35 +2077,47 @@ line option|}))),
      in
      let warning = CWarnings.create_in w Pp.str in
      let pp = pp ~depth in
-     let loc, args =
-       if args = [] then None, args
-       else
-         let x, args = List.hd args, List.tl args in
-         match E.look ~depth x with
-         | E.CData loc when API.RawOpaqueData.is_loc loc ->
-           Some (Rocq_elpi_utils.to_coq_loc (API.RawOpaqueData.to_loc loc)), args
-         | _ -> None, x :: args
-     in
+     let loc = located_option options in
      let txt = pp2string (P.list ~boxed:true pp " ") args in
      if coq_warning_cache category_name name loc txt then warning ?loc txt;
      state, (), [])),
   DocAbove);
 
   MLCode(Pred("coq.error",
-    VariadicIn(unit_ctx, !> B.any, "Prints and *aborts* the program. It is a fatal error for Elpi and Ltac"),
-  (fun args ~depth _hyps _constraints _state ->
+    VariadicIn(Rocq_elpi_builtins_synterp.options, !> B.any, {|Prints and *aborts* the program. It is a fatal error for Elpi and Ltac.
+Supported attributes:
+- @located! (default: none)|}),
+  (fun args ~depth (options : options) _constraints _state ->
      let pp = pp ~depth in
-     let loc, args =
-      match args with
-      | [] -> None, args
-      | x :: rest ->
-        match E.look ~depth x with
-        | E.CData x when API.RawOpaqueData.is_loc x ->
-          let loc = API.RawOpaqueData.to_loc x in
-          Some loc, args
-        | _ -> None, args
-      in
-     err ?loc Pp.(str (pp2string (P.list ~boxed:true pp " ") args)))),
+     err ?loc:options.located Pp.(str (pp2string (P.list ~boxed:true pp " ") args)))),
+  DocAbove);
+
+  MLCode(Pred("coq.diagnostic->loc",
+    In(B.diagnostic, "Diagnostic",
+    Out(B.option API.BuiltInData.loc, "Loc",
+    Out(B.diagnostic, "Diagnostic1",
+    Read(unit_ctx, {|If Diagnostic is (error Msg) and Msg starts with a location header,
+as in the errors of coq.elaborate-skeleton, eg
+  File "./foo.v", line 3, column 4, characters 30-33:
+then Loc is (some L), where L is that location, and Diagnostic1 is
+Diagnostic without the header. Otherwise Loc is none and Diagnostic1 is
+Diagnostic. See also @located!|})))),
+    (fun d _ _ ~depth:_ _ _ state ->
+      match d with
+      | B.ERROR (API.BuiltInPredicate.Data msg) ->
+          let loc, msg = parse_loc_header msg in
+          (* Rocq keeps the location of an error only if its file (including
+             the logical path, that the header does not carry) is the one of
+             the command, so we take it from the invocation site *)
+          let loc = loc |> Option.map (fun (loc : API.Ast.Loc.t) ->
+            let sites = [
+              State.get Rocq_elpi_builtins_synterp.invocation_site_loc state;
+              State.get Rocq_elpi_builtins_synterp.invocation_site_loc_synterp state ] in
+            match List.find_opt (fun (site : API.Ast.Loc.t) -> site.source_name = loc.source_name) sites with
+            | Some site -> { loc with client_payload = site.client_payload }
+            | None -> loc) in
+          !: loc +! (if loc = None then d else B.mkERROR msg)
+      | _ -> !: None +! d)),
   DocAbove);
 
   MLCode(Pred("coq.version",
@@ -4336,13 +4383,13 @@ Universe constraints are put in the constraint store.|})))),
        in let sigma = List.fold_left (fun sigma conv_pb -> Evd.add_conv_pb conv_pb sigma) sigma conv_pbs in
        let state, assignments = set_current_sigma ~depth state sigma in
        state, r, assignments
-     with Pretype_errors.PretypeError (env, sigma, err) ->
+     with Pretype_errors.PretypeError (env, sigma, err) as e ->
        match diag with
        | Data B.OK ->
           (* optimization: don't print the error if caller wants OK *)
           raise No_clause
        | _ ->
-          let error = string_of_ppcmds proof_context.options @@ Himsg.explain_pretype_error env sigma err in
+          let error = string_of_pretype_error proof_context.options e env sigma err in
           state, ?: None +! B.mkERROR error, [])),
   DocAbove);
 
@@ -4370,13 +4417,13 @@ Universe constraints are put in the constraint store.|})))),
        in let sigma = List.fold_left (fun sigma conv_pb -> Evd.add_conv_pb conv_pb sigma) sigma conv_pbs in
        let state, assignments = set_current_sigma ~depth state sigma in
        state, r, assignments
-     with Pretype_errors.PretypeError (env, sigma, err) ->
+     with Pretype_errors.PretypeError (env, sigma, err) as e ->
        match diag with
        | Data B.OK ->
           (* optimization: don't print the error if caller wants OK *)
           raise No_clause
        | _ ->
-          let error = string_of_ppcmds proof_context.options @@ Himsg.explain_pretype_error env sigma err in
+          let error = string_of_pretype_error proof_context.options e env sigma err in
           state, ?: None +! B.mkERROR error, [])),
   DocAbove);
 
@@ -4404,13 +4451,13 @@ assembled by hand rather than obtained from elaboration may need this.|}))),
        let sigma = Evarconv.unify proof_context.env sigma ~with_ho:true Conversion.CONV a b in
        let state, assignments = set_current_sigma ~depth state sigma in
        state, !: B.mkOK, assignments
-     with Pretype_errors.PretypeError (env, sigma, err) ->
+     with Pretype_errors.PretypeError (env, sigma, err) as e ->
        match diag with
        | Data B.OK ->
           (* optimization: don't print the error if caller wants OK *)
           raise No_clause
        | _ ->
-          let error = string_of_ppcmds proof_context.options @@ Himsg.explain_pretype_error env sigma err in
+          let error = string_of_pretype_error proof_context.options e env sigma err in
           state, !: (B.mkERROR error), [])),
   DocAbove);
 
@@ -4425,13 +4472,13 @@ assembled by hand rather than obtained from elaboration may need this.|}))),
        let sigma = Evarconv.unify proof_context.env sigma ~with_ho:true Conversion.CUMUL a b in
        let state, assignments = set_current_sigma ~depth state sigma in
        state, !: B.mkOK, assignments
-     with Pretype_errors.PretypeError (env, sigma, err) ->
+     with Pretype_errors.PretypeError (env, sigma, err) as e ->
        match diag with
        | Data B.OK ->
           (* optimization: don't print the error if caller wants OK *)
           raise No_clause
        | _ ->
-          let error = string_of_ppcmds proof_context.options @@ Himsg.explain_pretype_error env sigma err in
+          let error = string_of_pretype_error proof_context.options e env sigma err in
           state, !: (B.mkERROR error), [])),
   DocAbove);
 
@@ -4475,13 +4522,13 @@ Supported attributes:
           let sigma = Evarconv.unify proof_context.env sigma ~with_ho:true Conversion.CUMUL uj_type ety in
           let state, assignments = set_current_sigma ~depth state sigma in
           state, ?: None +! uj_val +! B.mkOK, assignments
-    with Pretype_errors.PretypeError (env, sigma, err) ->
+    with Pretype_errors.PretypeError (env, sigma, err) as e ->
        match diag with
        | Data B.OK ->
           (* optimization: don't print the error if caller wants OK *)
           raise No_clause
        | _ ->
-          let error = string_of_ppcmds proof_context.options @@ Himsg.explain_pretype_error env sigma err in
+          let error = string_of_pretype_error proof_context.options e env sigma err in
           state, ?: None +? None +! B.mkERROR error, [])),
   DocAbove);
 
@@ -4510,13 +4557,13 @@ Supported attributes:
       let sort = EConstr.ESorts.kind sigma @@ EConstr.destSort sigma uj_type in
       let state, assignments = set_current_sigma ~depth state sigma in
       state, !: sort +! uj_val +! B.mkOK, assignments
-    with Pretype_errors.PretypeError (env, sigma, err) ->
+    with Pretype_errors.PretypeError (env, sigma, err) as e ->
        match diag with
        | Data B.OK ->
           (* optimization: don't print the error if caller wants OK *)
           raise No_clause
        | _ ->
-          let error = string_of_ppcmds proof_context.options @@ Himsg.explain_pretype_error env sigma err in
+          let error = string_of_pretype_error proof_context.options e env sigma err in
           state, ?: None +? None +! B.mkERROR error, [])),
   DocAbove);
 
@@ -4697,14 +4744,16 @@ coq.reduction.lazy.whd_all X Y :-
 
   MLCode(Pred("coq.ltac.fail",
     In(B.unspec B.int,"Level",
-    VariadicIn(unit_ctx, !> B.any, "Interrupts the Elpi program and calls Ltac's fail Level Msg, where Msg is the printing of the remaining arguments. Level can be left unspecified and defaults to 0")),
-   (fun level args ~depth _hyps _constraints _state ->
+    VariadicIn(Rocq_elpi_builtins_synterp.options, !> B.any, {|Interrupts the Elpi program and calls Ltac's fail Level Msg, where Msg is the printing of the remaining arguments. Level can be left unspecified and defaults to 0.
+Supported attributes:
+- @located! (default: none)|})),
+   (fun level args ~depth (options : options) _constraints _state ->
      let pp = pp ~depth in
      let level = match level with B.Given x -> x | B.Unspec -> 0 in
      let msg =
        if args = [] then Pp.mt ()
        else Pp.(str (pp2string (P.list ~boxed:true pp " ") args)) in
-     ltac_fail_err level msg)),
+     ltac_fail_err ?loc:options.located level msg)),
   DocAbove);
 
   MLCode(Pred("coq.ltac.collect-sealed-goals",

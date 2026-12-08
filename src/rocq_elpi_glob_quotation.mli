@@ -11,6 +11,10 @@ val coq : Ast.Scope.language
 (* The context used to interpret Var("x") nodes in all the APIs below *)
 val set_coq_ctx_hyps : State.t -> [> `Options ] Rocq_elpi_HOAS.conv_context * hyps -> State.t
 
+(* [with_located_mode b state f] runs [f] with gterm2lp wrapping each subterm
+   written by the user in (located T Loc) if [b] *)
+val with_located_mode : bool -> State.t -> (State.t -> State.t * 'a * 'b) -> State.t * 'a * 'b
+
 val under_ctx :
   Rocq_elpi_HOAS.annot_name -> term -> term option ->
   k:(depth:int -> State.t -> State.t * 'b * 'c) ->

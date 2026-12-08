@@ -30,6 +30,13 @@ Register unknown_inductive as core.detyping.unknown_inductive.
 Inductive unknown_gref : Prop := .
 Register unknown_gref as elpi.unknown_gref.
 
+(* Special constant used to keep the location of (located T Loc) when a term
+   skeleton is read back: the term (located Id T), where Id is a primitive
+   integer, is never type checked, it becomes T located at Loc right after
+   detyping. See also #[arguments(raw(located))] *)
+Inductive located : Prop := .
+Register located as elpi.located.
+
 (* Common constants available inside Coq's syntax {{ ... lib:<name> ... }} *)
 Register Corelib.Init.Logic.eq      as elpi.eq.
 Register Corelib.Init.Logic.eq_refl as elpi.erefl.

@@ -23,6 +23,7 @@ stop S :- get-option "ltac:fail" N, !, coq.ltac.fail N S.
 
 func coq.subst-prod list term, term -> term.
 coq.subst-prod [] P P :- !.
+coq.subst-prod XS (located T _) P :- !, coq.subst-prod XS T P.
 coq.subst-prod [X|XS] (prod _ _ F) P :- !, coq.subst-prod XS (F X) P.
 coq.subst-prod XS (let _ _ X F) P :- !, coq.subst-prod XS (F X) P.
 :name "subst-prod:fail"
@@ -31,6 +32,7 @@ coq.subst-prod [_|_] T _ :- !,
 
 func coq.subst-fun list term, term -> term.
 coq.subst-fun [] T T :- !.
+coq.subst-fun XS (located T _) R :- !, coq.subst-fun XS T R.
 coq.subst-fun [X|XS] (fun _ _ F) T :- !, coq.subst-fun XS (F X) T.
 coq.subst-fun XS (let _ _ X F) T :- !, coq.subst-fun XS (F X) T.
 :name "subst-fun:fail"
@@ -38,16 +40,21 @@ coq.subst-fun [_|_] T _ :- !,
   fatal-error-w-data "subst-fun: not a lambda" T.
 
 func coq.prod-R-fun -> term, term.
+coq.prod-R-fun X R :- not (var X), X = located T _, (T = prod _ _ _ ; T = let _ _ _ _), !,
+  coq.prod-R-fun T R.
 coq.prod-R-fun (prod N T F) (fun N T R) :- !, pi x\ coq.prod-R-fun (F x) (R x).
 coq.prod-R-fun (let N T B F) (let N T B R) :- !, pi x\ coq.prod-R-fun (F x) (R x).
 coq.prod-R-fun X X.
 
 func coq.prod->fun term -> term.
+coq.prod->fun (located (prod _ _ _ as T) _) R :- !, coq.prod->fun T R.
+coq.prod->fun (located (let _ _ _ _ as T) _) R :- !, coq.prod->fun T R.
 coq.prod->fun (prod N T F) (fun N T R) :- !, pi x\ coq.prod->fun (F x) (R x).
 coq.prod->fun (let N T B F) (let N T B R) :- !, pi x\ coq.prod->fun (F x) (R x).
 coq.prod->fun X X.
 
 func coq.count-prods term -> int.
+coq.count-prods (located T _) C :- !, coq.count-prods T C.
 coq.count-prods (prod N T B) C :- !,
   (@pi-decl N T x\ coq.count-prods (B x) C'), C is C' + 1.
 coq.count-prods (let N T V B) C :- !,
@@ -61,6 +68,7 @@ coq.mk-n-holes  0 [] :- !.
 coq.mk-n-holes  N [HOLE_|R] :- !, M is N - 1, coq.mk-n-holes  M R.
 
 func coq.safe-dest-app term -> term, list term.
+coq.safe-dest-app (located X _) HD Args :- !, coq.safe-dest-app X HD Args.
 coq.safe-dest-app (app [X|XS]) HD AllArgs :- !,
   coq.safe-dest-app X HD ARGS, append ARGS XS AllArgs.
 coq.safe-dest-app X X [].
@@ -70,6 +78,8 @@ coq.safe-dest-app X X [].
 % products in Ty. There be dragons if T has not type Ty.
 func coq.mk-eta int, term, term -> term.
 coq.mk-eta 0 _ B B :- !.
+coq.mk-eta N (located Ty _) B R :- !, coq.mk-eta N Ty B R.
+coq.mk-eta N Ty (located (fun _ _ _ as B) _) R :- !, coq.mk-eta N Ty B R.
 coq.mk-eta N (prod Name Ty P) (fun _ _ F) (fun Name Ty F1) :- !, N1 is N - 1,
   pi x \ coq.mk-eta N1 (P x) (F x) (F1 x).
 coq.mk-eta N (prod Name Ty P) B           (fun Name Ty B1) :- !, N1 is N - 1,
@@ -110,9 +120,16 @@ copy (mcofix F MF) (mcofix F MF1) :- !,
 copy (match T Rty B) (match T1 Rty1 B1) :- !,
   copy T T1, copy Rty Rty1, map B copy B1.
 copy (primitive _ as C) C :- !.
+copy (located T L) (located T1 L) :- !, copy T T1.
 copy (uvar M L as X) W :- var X, !, map L copy L1, coq.mk-app-uvar M L1 W.
 % when used in CHR rules
 copy (uvar X L) (uvar X L1) :- !, map L copy L1.
+
+% [coq.strip-located T T1] T1 is T without the (located _ _) nodes, see
+% also #[arguments(raw(located))]
+func coq.strip-located term -> term.
+coq.strip-located T T1 :-
+  (pi X L X1\ copy (located X L) X1 :- !, copy X X1) ==> copy T T1.
 
 func copy-mfix-block mfix-block -> mfix-block.
 copy-mfix-block (mfix-ty N Rno Ty F) (mfix-ty N Rno Ty1 F1) :- !,
@@ -187,6 +204,7 @@ fold-map (mcofix F MF) A (mcofix F MF1) A1 :- !,
 fold-map (match T Rty B) A (match T1 Rty1 B1) A3 :- !,
   fold-map T A T1 A1, fold-map Rty A1 Rty1 A2, std.fold-map B A2 fold-map B1 A3.
 fold-map (primitive _ as C) A C A :- !.
+fold-map (located T L) A (located T1 L) A1 :- !, fold-map T A T1 A1.
 fold-map (uvar M L as X) A W A1 :- var X, !, std.fold-map L A fold-map L1 A1, coq.mk-app-uvar M L1 W.
 % when used in CHR rules
 fold-map (uvar X L) A (uvar X L1) A1 :- std.fold-map L A fold-map L1 A1.
@@ -270,6 +288,8 @@ coq.build-indt-decl-aux (pr GR I) IsInd NUPno 0 Ty Kns KtysNu Params (inductive 
       res = constructor name tmp)
     (Ks i).
 
+coq.build-indt-decl-aux GR IsInd Pno UPno (located T _) Kns Ktys Params Res :- Pno > 0, UPno > 0, !,
+  coq.build-indt-decl-aux GR IsInd Pno UPno T Kns Ktys Params Res.
 coq.build-indt-decl-aux GR IsInd Pno UPno (prod N S T) Kns Ktys Params (parameter NS explicit S Res) :- Pno > 0, UPno > 0, !,
   coq.name->id N NS,
   Pno1 is Pno - 1,
@@ -290,6 +310,8 @@ func coq.build-mindt-decl-aux list coq.indt-spec, int, int, list term -> indt-de
 coq.build-mindt-decl-aux Specs 0 0 Params Decl :- !,
   rev Params ParamsR,
   coq.build-mindt-decl-binders Specs Specs ParamsR [] Decl.
+coq.build-mindt-decl-aux [coq.indt-spec GR ID IsInd (located Ty _) Kns Ktys|Specs] Pno UPno Params Decl :- Pno > 0, UPno > 0, !,
+  coq.build-mindt-decl-aux [coq.indt-spec GR ID IsInd Ty Kns Ktys|Specs] Pno UPno Params Decl.
 coq.build-mindt-decl-aux ([coq.indt-spec _ _ _ (prod N S _) _ _|_] as Specs) Pno UPno Params (parameter NS explicit S Res) :- Pno > 0, UPno > 0, !,
   coq.name->id N NS,
   Pno1 is Pno - 1,
@@ -302,6 +324,8 @@ coq.build-mindt-decl-aux _ _ _ _ _ :- !,
   fatal-error "coq.build-mindt-decl-aux: invalid mutual declaration".
 
 func coq.build-mindt-decl-subst-param term, coq.indt-spec -> coq.indt-spec.
+coq.build-mindt-decl-subst-param P (coq.indt-spec GR ID IsInd (located Ty _) Kns Ktys) S :- !,
+  coq.build-mindt-decl-subst-param P (coq.indt-spec GR ID IsInd Ty Kns Ktys) S.
 coq.build-mindt-decl-subst-param P (coq.indt-spec GR ID IsInd (prod _ _ T) Kns Ktys) (coq.indt-spec GR ID IsInd (T P) Kns Ktys1) :- !,
   std.map Ktys (coq.subst-prod [P]) Ktys1.
 coq.build-mindt-decl-subst-param _ _ _ :- !,
@@ -539,6 +563,8 @@ coq.typecheck-indt-decl-c I S NUPNO (constructor _ID Arity) Diag :- do-ok! Diag 
 
 :index (_ _ _ 1)
 func coq.typecheck-indt-decl-c.unify-arrow-tgt term, int, term, term -> diagnostic.
+coq.typecheck-indt-decl-c.unify-arrow-tgt I P A (located T _) D :- !,
+  coq.typecheck-indt-decl-c.unify-arrow-tgt I P A T D.
 coq.typecheck-indt-decl-c.unify-arrow-tgt I P A (prod N S T) D :- !,
   @pi-decl N S x\ coq.typecheck-indt-decl-c.unify-arrow-tgt I P A (T x) D.
 coq.typecheck-indt-decl-c.unify-arrow-tgt I P A (let N S B T) D :- !,
@@ -665,6 +691,7 @@ coq.elaborate-arity-skeleton-nuparams (arity A) _ U (arity A1) Diag :-
 
 func coq.term->arity term, int -> arity.
 coq.term->arity T 0 (arity T) :- !.
+coq.term->arity (located T _) N A :- N > 0, !, coq.term->arity T N A.
 coq.term->arity (prod Name S T) N (parameter ID explicit S R) :- N > 0,
   M is N - 1,
   coq.name->id Name ID,
@@ -672,6 +699,7 @@ coq.term->arity (prod Name S T) N (parameter ID explicit S R) :- N > 0,
 
 % extracts the sort at the end of an arity
 func coq.arity->sort term -> sort.
+coq.arity->sort (located X _) Y :- !, coq.arity->sort X Y.
 coq.arity->sort (prod N S X) Y :- !, @pi-decl N S x\ coq.arity->sort (X x) Y.
 coq.arity->sort (let N T V X) Y :- !, @pi-def N T V x\ coq.arity->sort (X x) Y.
 coq.arity->sort (sort X) X :- !.
@@ -747,6 +775,7 @@ coq.any-implicit? L :- std.exists! L (x\not(x = explicit)).
 
 % extract gref from terms that happen to have one
 func coq.term->gref term -> gref.
+coq.term->gref (located T _) GR :- !, coq.term->gref T GR.
 coq.term->gref (global GR) GR :- !.
 coq.term->gref (pglobal GR _) GR :- !.
 coq.term->gref (app [Hd|_]) GR :- !, coq.term->gref Hd GR.
@@ -761,6 +790,7 @@ coq.fresh-type (sort (typ U)) :- coq.univ.new U.
 
 func coq.sort? term -> .
 coq.sort? (sort _) :- !.
+coq.sort? (located T _) :- !, coq.sort? T.
 coq.sort? T :- whd1 T T1, coq.sort? T1.
 
 % Map the term under a spine of fun nodes
@@ -775,6 +805,10 @@ func map-under-fun.aux term,
   list term, list term,
   (func term, list term, list term -> term)
   -> term.
+map-under-fun.aux (located (fun _ _ _ as T) _) AccT AccTy F R :- !,
+  map-under-fun.aux T AccT AccTy F R.
+map-under-fun.aux (located (let _ _ _ _ as T) _) AccT AccTy F R :- !,
+  map-under-fun.aux T AccT AccTy F R.
 map-under-fun.aux (fun N T B) AccT AccTy F (fun N T R) :- !,
   @pi-decl N T x\ map-under-fun.aux (B x) [x|AccT] [T|AccTy] F (R x).
 map-under-fun.aux (let N T X B) AccT AccTy F (let N T X R) :- !,
@@ -789,6 +823,10 @@ coq.iter-under-fun T F :- iter-under-fun.aux T [] [] F.
 func iter-under-fun.aux term,
   list term, list term,
   (func term, list term, list term ->) ->.
+iter-under-fun.aux (located (fun _ _ _ as T) _) AccT AccTy F :- !,
+  iter-under-fun.aux T AccT AccTy F.
+iter-under-fun.aux (located (let _ _ _ _ as T) _) AccT AccTy F :- !,
+  iter-under-fun.aux T AccT AccTy F.
 iter-under-fun.aux (fun N T B) AccT AccTy F :- !,
   @pi-decl N T x\ iter-under-fun.aux (B x) [x|AccT] [T|AccTy] F.
 iter-under-fun.aux (let _ _ X B) AccT AccTy F :- !,
@@ -834,6 +872,8 @@ func coq.bind-ind-arity.aux
   list term, list term, term,
   (func term, list term, list term -> term)
   -> term.
+coq.bind-ind-arity.aux (located A _) AccT AccTy IT K F :- !,
+  coq.bind-ind-arity.aux A AccT AccTy IT K F.
 coq.bind-ind-arity.aux (prod N T B) AccT AccTy IT K (fun N T F) :- !,
   @pi-decl N T x\ coq.bind-ind-arity.aux (B x) [x|AccT] [T|AccTy] IT K (F x).
 coq.bind-ind-arity.aux (let N T X B) AccT AccTy IT K (let N T X F) :- !,
@@ -857,6 +897,8 @@ coq.bind-ind-parameters I K O :-
   coq.bind-ind-parameters.aux N A [] [] K O.
 func coq.bind-ind-parameters.aux int, term, list term, list term, (func term, list term, list term -> term) -> term.
 coq.bind-ind-parameters.aux 0 Ty Vars Tys K O :- !, K Ty {std.rev Vars} {std.rev Tys} O.
+coq.bind-ind-parameters.aux I (located T _) Vs Ts K O :- I > 0, !,
+  coq.bind-ind-parameters.aux I T Vs Ts K O.
 coq.bind-ind-parameters.aux I (prod N T F) Vs Ts K (fun N T G) :- I > 0, !, J is I - 1,
   @pi-decl N T x\
     coq.bind-ind-parameters.aux J (F x) [x|Vs] [T|Ts] K (G x).
