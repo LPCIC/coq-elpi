@@ -410,18 +410,21 @@ let cc_flags () =
   (* the first error of the compiler is an exception (Error.ElpiError, Parse.ParseError) *)
   { EC.default_flags with EC.defined_variables = Summary.(!debug_vars); EC.max_errors = 0 }
 
-let source_cache1 = Summary.local_ref ~name:"elpi-units1" Names.KNmap.empty
+(* The table of units is not local: the summaries of the programs hold a
+   [Ref] to a unit and not the unit, thus a marshalled state, for example the
+   state of a worker, must contain the table. *)
+let source_cache1 = Summary.ref ~name:"elpi-units1" Names.KNmap.empty
 let source_cache2 = Summary.local_ref ~name:"elpi-units2" CString.Map.empty
 
 let source_cache_lookup flags hash =
   let kn = CString.Map.find hash !source_cache2 in
-  let u,cf = Names.KNmap.find kn !source_cache1 in
+  let u,cf = Names.KNmap.find kn Summary.(!source_cache1) in
   if flags <> cf then raise Not_found (* TODO ERROR *)
   else kn, u
 
 let resolve_cunit = function
   | Ref kn ->
-    begin match Names.KNmap.find_opt kn !source_cache1 with
+    begin match Names.KNmap.find_opt kn Summary.(!source_cache1) with
     | Some (u, _) -> Full (kn, u)
     | None -> CErrors.anomaly Pp.(str "Elpi: unknown unit " ++ Names.KerName.print kn)
     end
@@ -433,7 +436,7 @@ let resolve_cunit = function
 let compact_cunit = function
   | Full (kn, _) as u ->
     begin match Names.KerName.modpath kn with
-    | Names.ModPath.MPfile _ when Names.KNmap.mem kn !source_cache1 -> Ref kn
+    | Names.ModPath.MPfile _ when Names.KNmap.mem kn Summary.(!source_cache1) -> Ref kn
     | _ -> u
     end
   | (Signature _ | Ref _) as u -> u
@@ -449,7 +452,7 @@ let in_source : Names.Id.t -> EC.compilation_unit * EC.flags -> Libobject.obj =
   let open Libobject in
   let cache ((_,kn), (u,cf)) =
     last_kn := Some kn;
-    source_cache1 := Names.KNmap.add kn (u,cf) !source_cache1;
+    Summary.(source_cache1 := Names.KNmap.add kn (u,cf) !source_cache1);
     source_cache2 := CString.Map.add (EC.compilation_unit_digest u) kn !source_cache2;
   in
   let import _ (_, s as o) = cache o in
@@ -470,7 +473,7 @@ let intern x cc =
     @@ Printf.sprintf "%s:%s" (EC.compilation_unit_name x) (Digest.to_hex (EC.compilation_unit_digest x)) in
   Lib.add_leaf (in_source id (x,cc));
   let kn = Option.get !last_kn in
-  let u,_ = Names.KNmap.find kn !source_cache1 in
+  let u,_ = Names.KNmap.find kn Summary.(!source_cache1) in
   kn, u
   
 let unit_from_ast ?error_header ~elpi ~flags ~base ~loc ast =
