@@ -243,3 +243,28 @@ Module MutualNonUniform.
   Redirect "tmp" Check NA_R : forall A1 A2 A_R a1 a2, A_R a1 a2 -> forall b1 b2, nb_R (list A1) (list A2) (list_R A1 A2 A_R) b1 b2 -> na_R A1 A2 A_R (NA A1 a1 b1) (NA A2 a2 b2).
   Redirect "tmp" Check NB_R : forall A1 A2 A_R a1 a2, na_R A1 A2 A_R a1 a2 -> nb_R A1 A2 A_R (NB A1 a1) (NB A2 a2).
 End MutualNonUniform.
+
+(* the relations on the types in Set live in Type, so that the translation of
+   a nested type can contain the one of the container *)
+Module SetNested.
+  Inductive rt := RL (n : nat) | RN (l : list rt).
+  Elpi derive.param2 rt.
+  Redirect "tmp" Check rt_R : rt -> rt -> Type.
+  Redirect "tmp" Check RN_R : forall l1 l2, list_R rt rt rt_R l1 l2 -> rt_R (RN l1) (RN l2).
+
+  Inductive ntree := nleaf (n : nat) | nnode (l : list nforest)
+  with nforest := nnil | ncons (t : ntree) (f : nforest).
+  Elpi derive.param2 ntree.
+  Redirect "tmp" Check nnode_R : forall l1 l2, list_R nforest nforest nforest_R l1 l2 -> ntree_R (nnode l1) (nnode l2).
+
+  Unset Uniform Inductive Parameters.
+  Inductive na (A : Type) : Type := NA (b : nb (list A)) | NE
+  with nb (A : Type) : Type := NB (a : na A).
+  Elpi derive.param2 na.
+  Redirect "tmp" Check NA_R : forall A1 A2 A_R b1 b2, nb_R (list A1) (list A2) (list_R A1 A2 A_R) b1 b2 -> na_R A1 A2 A_R (NA A1 b1) (NA A2 b2).
+
+  Local Set Primitive Projections.
+  Record pr := { f1 : list nat; f2 : nat }.
+  Elpi derive.param2 pr.
+  Redirect "tmp" Check pr_R : pr -> pr -> Type.
+End SetNested.

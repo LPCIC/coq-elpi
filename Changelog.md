@@ -33,6 +33,9 @@
 ### APPS:
 - derive.param1: the translation of a coinductive type is coinductive (it was
   inductive), and derive.param1_functor rejects it
+- derive.param2: the relations on types in `Set` live in `Type`, so that the
+  translation of nested types (as `Inductive t := K (l : list t)`) is well
+  typed
 
 # [3.7.0] 22/11/2026
 

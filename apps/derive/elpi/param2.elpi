@@ -15,8 +15,19 @@ coq.subst-fun XS T TXS :- !, coq.mk-app T XS TXS.
 % this is outside the namespace since the predicate is also the db-one
 param (sort prop as P) P (fun `s` P x\ fun `s` P y\ prod `s1` x _\ prod `s2` y _\ P) :- !.
 param (sort _ as P) P
-  (fun `u` (sort (typ U)) x\ fun `v` (sort (typ V)) y\ prod `s1` x _\ prod `s2` y _\ P) :- !,
-  coq.univ.new U, coq.univ.new V.
+  (fun `u` (sort (typ U)) x\ fun `v` (sort (typ V)) y\ prod `s1` x _\ prod `s2` y _\ PR) :- !,
+  coq.univ.new U, coq.univ.new V,
+  derive.param2.relation-sort P PR.
+
+% The sort of the relations on the types of sort S: the relations on the types
+% in Set live in Type, since Set would be too small to contain the translation
+% of nested types (as in [Inductive t := K (l : list t)], t is in Set but
+% list_R is not)
+func derive.param2.relation-sort term -> term.
+derive.param2.relation-sort (sort (typ L)) (sort (typ W)) :- {{ Set }} = sort (typ L), !,
+  coq.univ.new W,
+  coq.sort.leq (typ L) (typ W).
+derive.param2.relation-sort S S.
 
 param (fun N T B) (fun N T1 B1)
       (fun N1 T x\ fun N2 T1 x1\ fun NR (TRsubst x x1) xR\ BR x x1 xR) :- !, do! [
@@ -284,7 +295,8 @@ param-indt-decl.aux I Suffix RevParams1 RevParams2
   (record Name Ty Kname Fields) FNameR
   (parameter C1 explicit Ty1 x \
     parameter C2 explicit Ty2 x'\
-      record FNameR Ty FKnameR (FieldsR x x')) :-
+      record FNameR TyR FKnameR (FieldsR x x')) :-
+  relation-sort Ty TyR,
   coq.env.global (indt I) HdTy,
   id12R Name C1 C2 _,
   coq.ensure-fresh-global-id {calc (Name ^ Suffix)} FNameR,
