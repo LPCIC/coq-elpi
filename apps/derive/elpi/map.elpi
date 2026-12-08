@@ -131,36 +131,37 @@ mk-clause N Lno Ity1 Ity2 X Todo Map C :- whd1 X X1, !,
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-data mutual-spec.
-symb mutual-spec : inductive -> string -> term -> term -> term -> term -> mutual-spec.
+namespace mutual {
 
-func build-mutual-spec bool, string, inductive -> mutual-spec.
-build-mutual-spec Mutual Prefix GR (mutual-spec GR Prefix1 T T Arity Arity) :-
+data spec.
+symb spec : inductive -> string -> term -> term -> term -> term -> spec.
+
+func spec-of inductive, string, inductive -> spec.
+spec-of Selected Prefix GR (spec GR Prefix1 T T Arity Arity) :-
   T = global (indt GR),
-  if (Mutual = tt) (Prefix1 is {coq.gref->id (indt GR)} ^ "_")
-      (Prefix1 is Prefix),
+  derive.mutual.selected-prefix Selected Prefix GR Prefix1,
   coq.env.indt GR _ _ _ Arity _ _.
 
-func mutual-spec-apply-param term, term, mutual-spec -> mutual-spec.
-mutual-spec-apply-param A B (mutual-spec GR Prefix Ity1  Ity2  (prod _ _ F1) (prod _ _ F2))
-                            (mutual-spec GR Prefix Ity1A Ity2B (F1 A)        (F2 B)) :- !,
+func spec-apply-param term, term, spec -> spec.
+spec-apply-param A B (spec GR Prefix Ity1  Ity2  (prod _ _ F1) (prod _ _ F2))
+                            (spec GR Prefix Ity1A Ity2B (F1 A)        (F2 B)) :- !,
   coq.mk-app Ity1 [A] Ity1A,
   coq.mk-app Ity2 [B] Ity2B.
-mutual-spec-apply-param _ _ _ _ :- stop "derive.map: mutual parameter mismatch".
+spec-apply-param _ _ _ _ :- stop "derive.map: mutual parameter mismatch".
 
-func mutual-map-clause mutual-spec, term -> (pred).
-mutual-map-clause (mutual-spec _ _ Ity1 Ity2 _ _) F (map-db Ity1 Ity2 F).
+func db-clause spec, term -> (pred).
+db-clause (spec _ _ Ity1 Ity2 _ _) F (map-db Ity1 Ity2 F).
 
-pred bo-fix-aux list term, mutual-spec -> triple term term int.
-bo-fix-aux _ (mutual-spec _ _ Ity1 Ity2 Arity _) (triple Body Ty Recno) :-
+pred bo-fix-aux list term, spec -> triple term term int.
+bo-fix-aux _ (spec _ _ Ity1 Ity2 Arity _) (triple Body Ty Recno) :-
   coq.safe-dest-app Ity2 _ Params,
   std.rev Params ParamsRev,
   bo-idx Arity Ity1 Ity2 0 ParamsRev Recno Body Ty.
 
-func bo-mfix list mutual-spec, list mutual-spec, list term, list term, list term, list int -> mfix-block, list term, list int.
+func bo-mfix list spec, list spec, list term, list term, list term, list int -> mfix-block, list term, list int.
 bo-mfix All [] Ps RevF TysRev RecnosRev (mfix-bo Bodies) Tys Recnos :- !, std.do! [
   std.rev RevF Funs,
-  std.map2 All Funs mutual-map-clause Clauses,
+  std.map2 All Funs db-clause Clauses,
   Clauses =!=> std.map All (bo-fix-aux Ps) Bodies_Tys_Recnos,
   std.map Bodies_Tys_Recnos triple_1 Bodies,
   std.map Bodies_Tys_Recnos triple_2 Tys,
@@ -169,29 +170,29 @@ bo-mfix All [] Ps RevF TysRev RecnosRev (mfix-bo Bodies) Tys Recnos :- !, std.do
   std.rev Tys TysRev,
 ].
 bo-mfix All [S|SS] Ps RevF Tys Recnos (mfix-ty N Recno Ty Rest) TysR RecnosR :-
-  S = mutual-spec GR _ _ _ _ _,
+  S = spec GR _ _ _ _ _,
   ID is {coq.gref->id (indt GR)} ^ "_map_rec",
   coq.id->name ID N,
   @pi-decl N Ty f\ bo-mfix All SS Ps [f|RevF] [Ty|Tys] [Recno|Recnos] (Rest f) TysR RecnosR.
 
-func bo-fix list mutual-spec, list term, int -> term.
-bo-fix [(mutual-spec GR _ _ _ _ _ as S)] Ps _ (fix N Recno Ty Bo) :- coq.env.recursive? GR, !,
+func bo-fix list spec, list term, int -> term.
+bo-fix [(spec GR _ _ _ _ _ as S)] Ps _ (fix N Recno Ty Bo) :- coq.env.recursive? GR, !,
   ID is {coq.gref->id (indt GR)} ^ "_map_rec",
   coq.id->name ID N,
   @pi-decl N Ty f\ 
-    mutual-map-clause S f (C f),
+    db-clause S f (C f),
     C f =!=> bo-fix-aux Ps S (triple (Bo f) Ty Recno), coq.typecheck (Bo f) _ ok, !. % the first that typechecks
-bo-fix [S] Ps _ Bo :- !, std.assert! (bo-fix-aux Ps S (triple BoS _ _), coq.elaborate-skeleton BoS _ Bo ok) "derive.map: failed to generate mutual map body". % primitive records need elaboration 
+bo-fix [S] Ps _ Bo :- !, std.assert! (bo-fix-aux Ps S (triple BoS _ _), coq.elaborate-skeleton BoS _ Bo ok) "derive.map: failed to generate the map body". % primitive records need elaboration 
 bo-fix Specs Ps Focus (mfix Focus Recno Block) :-
   bo-mfix Specs Specs Ps [] [] [] Block Tys_ Recnos, 
   std.nth Focus Recnos Recno,
   coq.typecheck (mfix Focus Recno Block) _ ok, !. % the first that typechecks
 
-func bo-params int, int, list mutual-spec, int, list term -> term.
+func bo-params int, int, list spec, int, list term -> term.
 bo-params Lno Lno Specs Focus Ps R :- !,
   bo-fix Specs Ps Focus R.
 bo-params N Lno ([S|_] as Specs) Focus Ps R :- N < Lno,
-  S = mutual-spec _ _ _ _ (prod A Sty1 _Rty1) (prod _ Sty2 _Rty2), !,
+  S = spec _ _ _ _ (prod A Sty1 _Rty1) (prod _ Sty2 _Rty2), !,
   coq.name-suffix A 1 A1,
   coq.name-suffix A 2 A2,
   coq.name-suffix A "f" Af,
@@ -199,18 +200,18 @@ bo-params N Lno ([S|_] as Specs) Focus Ps R :- N < Lno,
   (pi a b f\ std.assert! (mk-map-ty a Sty1 b Sty2 f (FAB a b) _ (Clause a b f)) "derive.map: failed to generate parameter map clause"),
   R = (fun A1 Sty1 a\ fun A2 Sty2 b\ fun Af (FAB a b) f\ Bo a b f),
   pi a b f\ sigma Specs1\
-    std.map Specs (mutual-spec-apply-param a b) Specs1,
-    Clause a b f =>
-    decl a A1 Sty1 =>
-    decl b A2 Sty2 =>
-    decl f Af (FAB a b) =>
+    std.map Specs (spec-apply-param a b) Specs1,
+    Clause a b f ==>
+    decl a A1 Sty1 ==>
+    decl b A2 Sty2 ==>
+    decl f Af (FAB a b) ==>
       bo-params N1 Lno Specs1 Focus [b|Ps] (Bo a b f).
-bo-params _ _ _ _ _ _ :- stop "derive.map: mutual indexed data types not supported".
+bo-params _ _ _ _ _ _ :- stop "derive.map: unexpected arity of a parameter".
 
-func add-mutual-map-consts list mutual-spec, list mutual-spec, int, int -> list (pred).
-add-mutual-map-consts _ [] _ _ [] :- !.
-add-mutual-map-consts All [S|SS] Lno Focus [map-done GR,Clause|CS] :- std.do! [
-  S = mutual-spec GR Prefix T T Arity _,
+func add-consts list spec, list spec, int, int -> list (pred).
+add-consts _ [] _ _ [] :- !.
+add-consts All [S|SS] Lno Focus [map-done GR,Clause|CS] :- std.do! [
+  S = spec GR Prefix T T Arity _,
   bo-params 0 Lno All Focus [] RSkel,
   std.assert-ok! (coq.elaborate-skeleton RSkel Ty R) "derive.map generates illtyped mutual term",
   Name is Prefix ^ "map",
@@ -220,22 +221,24 @@ add-mutual-map-consts All [S|SS] Lno Focus [map-done GR,Clause|CS] :- std.do! [
   coq.elpi.accumulate _ "derive.map.db" (clause _ _ Clause),
   coq.elpi.accumulate _ "derive.map.db" (clause _ _ (map-done GR)),
   Focus1 is Focus + 1,
-  add-mutual-map-consts All SS Lno Focus1 CS
+  add-consts All SS Lno Focus1 CS
 ].
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-func main-mutual int, list inductive, string -> list (pred).
-main-mutual Lno GRS Prefix C :- std.do! [
-  if (std.length GRS 1) (IsMutual = ff) (IsMutual = tt),
-  std.map GRS (build-mutual-spec IsMutual Prefix) Specs,
-  add-mutual-map-consts Specs Specs Lno 0 C
+func main inductive, int, list inductive, string -> list (pred).
+main Selected Lno GRS Prefix C :- std.do! [
+  std.map GRS (spec-of Selected Prefix) Specs,
+  add-consts Specs Specs Lno 0 C
 ].
   
+
+}
+
 func main inductive, string -> list (pred).
 main GR Prefix C :-
   coq.env.indt-block GR _ Lno Luno GRS _ _ _,
   assert! (Lno = Luno) "derive.map: Non-uniform parameters not supported",
-  main-mutual Lno GRS Prefix C.
+  mutual.main GR Lno GRS Prefix C.
 
 }
