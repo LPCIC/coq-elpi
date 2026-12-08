@@ -57,10 +57,7 @@ add-sumbool (eqb.value-param TY F) Reflect  {{ fun x : lp:Ty => lp:(R x) }} :-
 add-sumbool (eqb.inductive _ _) Reflect {{reflect_dec _ _ lp:Reflect}}.
 
 func main gref, string -> list (pred).
-main (indt T) Prefix C :- coq.mutual? T, !,
-  coq.mutual.members T TS,
-  std.map TS (t\c\ sigma p\ derive.mutual.selected-prefix T Prefix t p, main1 (indt t) p c) CS,
-  std.flatten CS C.
+main (indt T) Prefix C :- !, derive.mutual.map-members T Prefix (t\ main1 (indt t)) C.
 main T Prefix C :- main1 T Prefix C.
 
 func main1 gref, string -> list (pred).
