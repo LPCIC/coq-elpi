@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Open terms &mdash; Rocq-Elpi 869080d documentation</title>
+  <title>Open terms &mdash; Rocq-Elpi 82110e6 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=61ed4235" />
@@ -14,7 +14,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=00f32d6f"></script>
+      <script src="../_static/documentation_options.js?v=26e4ee72"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/js/theme.js"></script>
@@ -224,7 +224,8 @@ the number of such &quot;technical binders&quot;:</p>
   ============================
   map (</span><span class="ansi-bold">fun</span><span> x : nat =&gt; x</span><span> +</span><span> x) nil</span><span> =</span><span> nil
 </span></dd>
-<dt><span class="nb">elpi</span><span> </span><span class="n">show_open_term</span><span> </span><span class="o">`</span><span class="o">(</span><span class="n">x</span><span> </span><span class="o">+</span><span> </span><span class="n">_</span><span class="o">)</span><span class="o">.</span><span>
+<dt><span class="kn">Proof</span><span class="o">.</span><span>
+</span></dt><dt><span class="nb">elpi</span><span> </span><span class="n">show_open_term</span><span> </span><span class="o">`</span><span class="o">(</span><span class="n">x</span><span> </span><span class="o">+</span><span> </span><span class="n">_</span><span class="o">)</span><span class="o">.</span><span>
 </span></dt><dd><span>The argument  fun x : ?e =&gt; x + ?e1 was closed under 1 binders
 </span></dd>
 <dt><span class="c">(*</span><span class="c"> prints: The argument fun x : ?e =&gt; x + ?e1 was closed under 1 binders </span><span class="c">*)</span><span>
@@ -283,7 +284,8 @@ this we use the names as written by the user; we call this operation
   ============================
   map2 (</span><span class="ansi-bold">fun</span><span> x y : nat =&gt; x</span><span> -</span><span> y) nil nil</span><span> =</span><span> nil
 </span></dd>
-<dt><span class="nb">elpi</span><span> </span><span class="n">test_instantiate</span><span> </span><span class="o">`</span><span class="o">(</span><span class="n">x</span><span> </span><span class="o">-</span><span> </span><span class="n">y</span><span class="o">)</span><span> </span><span class="o">`</span><span class="o">(</span><span class="n">y</span><span> </span><span class="o">+</span><span> </span><span class="n">x</span><span class="o">)</span><span class="o">.</span><span>
+<dt><span class="kn">Proof</span><span class="o">.</span><span>
+</span></dt><dt><span class="nb">elpi</span><span> </span><span class="n">test_instantiate</span><span> </span><span class="o">`</span><span class="o">(</span><span class="n">x</span><span> </span><span class="o">-</span><span> </span><span class="n">y</span><span class="o">)</span><span> </span><span class="o">`</span><span class="o">(</span><span class="n">y</span><span> </span><span class="o">+</span><span> </span><span class="n">x</span><span class="o">)</span><span class="o">.</span><span>
 </span></dt><dd><span>old replacement: fun (x : ?e) (y : ?e0) =&gt; x - y with 
 fun (y : ?e1) (x : ?e2) =&gt; y + x
 new replacement: fun y : ?e0 =&gt; x - y with fun y : ?e1 =&gt; y + x
@@ -372,7 +374,8 @@ No more goals.
   ============================
   </span><span class="ansi-bold">forall</span><span> l : list nat, map (</span><span class="ansi-bold">fun</span><span> x : nat =&gt; x) l</span><span> =</span><span> map (</span><span class="ansi-bold">fun</span><span> x : nat =&gt; x) l
 </span></dd>
-<dt><span class="nb">intros</span><span class="o">.</span><span>
+<dt><span class="kn">Proof</span><span class="o">.</span><span>
+</span></dt><dt><span class="nb">intros</span><span class="o">.</span><span>
 </span></dt><dd><span>1 goal
   
   l : list nat

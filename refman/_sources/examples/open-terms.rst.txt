@@ -49,6 +49,7 @@ the number of such "technical binders":
    }}.
 
    Goal map (fun x => x + x) nil = nil :> list nat.
+   Proof.
    elpi show_open_term `(x + _).
    (* prints: The argument fun x : ?e => x + ?e1 was closed under 1 binders *)
    Abort.
@@ -103,6 +104,7 @@ this we use the names as written by the user; we call this operation
    }}.
 
    Goal map2 (fun x y => x - y) nil nil = nil.
+   Proof.
    elpi test_instantiate `(x - y) `(y + x).
    Abort.
 
@@ -160,6 +162,7 @@ We need a few helpers to cross the context:
    }}.
 
    Goal forall l, map (fun x => x) l = map (fun x => x) l :> list nat.
+   Proof.
    intros.
    elpi test_congruence.
    Qed.

@@ -100,19 +100,23 @@ attach to each hole a unique number.
 
    Fail Lemma test : forall x, x = x.
    Lemma test : abs_evars (forall x, x = x).
+   Proof.
    intros t x; reflexivity.
    Abort.
 
    Lemma test : abs_evars (forall x y, x = y).
+   Proof.
    intros t x y; symmetry.
    Abort.
 
    Lemma test : True.
+   Proof.
    assert (abs_evars (tt = _)) as H.
      intro x; destruct x; reflexivity.
    Abort.
 
    Lemma test : exists x, x = tt.
+   Proof.
    econstructor.
    (* it is silly, but shows the code above performs the abstraction *)
    elpi abs_evars.

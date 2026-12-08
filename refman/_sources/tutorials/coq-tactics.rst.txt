@@ -83,6 +83,7 @@ Tactics written in Elpi can be invoked by prefixing its name with ``elpi``.
    :assert: X0 c0 c1
 
    Lemma tutorial x y  : x + 1 = y.
+   Proof.
    elpi show.
    Abort.
 
@@ -266,6 +267,7 @@ this detail later on.
    }}.
 
    Lemma test_print_args : True.
+   Proof.
    elpi print_args 1 x "a b" (1 = 0).
    Abort.
 
@@ -349,6 +351,7 @@ likely to be typed anyway by the Elpi tactic).
      elpi print_args ltac_term_list:(l).
 
    Lemma test_print (P Q : Prop) (H : P -> Q) (p : P) : Q.
+   Proof.
    print P, p, (H p).
    Abort.
 
@@ -376,6 +379,7 @@ calls to ``coq.ltac.fail N``.
    }}.
 
    Goal True.
+   Proof.
    Fail elpi abort || idtac.
    Abort.
 
@@ -385,6 +389,7 @@ calls to ``coq.ltac.fail N``.
    }}.
 
    Goal True.
+   Proof.
    elpi fail 0 || idtac.
    Fail elpi fail 1 || idtac.
    Abort.
