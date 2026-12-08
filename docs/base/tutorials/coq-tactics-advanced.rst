@@ -233,6 +233,7 @@ Let's inspect the proof state a bit deeper:
    }}.
 
    Lemma test_show_more x : x + 1 = 0.
+   Proof.
    elpi show_more.
    Abort.
 
