@@ -63,6 +63,8 @@ from _pygments_elpi import CoqElpiLexer
 
 # == REPL driver (vendored from doc/tools/rocqrst/repl/rocqtop.py) ==========
 
+WARNINGS_AS_ERRORS = 'Set Warnings "+default,-rewrite-rw".'
+
 
 class RocqTopError(Exception):
     def __init__(self, err, last_sentence, before):
@@ -160,7 +162,7 @@ class RocqTop:
     def send_initial_options(self):
         """Options to send when starting the toplevel and after a Reset Initial."""
         self.sendone('Set Rocqtop Exit On Error.')
-        self.sendone('Set Warnings "+default".')
+        self.sendone(WARNINGS_AS_ERRORS)
 
 
 # == ANSI color parsing (vendored from doc/tools/rocqrst/repl/ansicolors.py) =
@@ -500,7 +502,7 @@ class RocqtopBlocksTransform(Transform):
         if options['fail']:
             repl.sendone('Set Rocqtop Exit On Error.')
         if options['warn']:
-            repl.sendone('Set Warnings "+default".')
+            repl.sendone(WARNINGS_AS_ERRORS)
 
         assert_re = node.get('rocqtop_assert')
         if assert_re:

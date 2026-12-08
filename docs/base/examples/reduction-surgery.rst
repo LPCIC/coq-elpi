@@ -40,6 +40,7 @@ module.
    End ToRed.
 
    Goal ToRed.x + ToRed.y = let z := 1 in S z.
+   Proof.
    elpi reduce "ToRed".
    match goal with |- 2 = let z := 1 in S z => trivial end.
    Show Proof.
