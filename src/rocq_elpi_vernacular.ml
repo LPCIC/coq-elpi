@@ -757,11 +757,6 @@ let run_tactic ~loc program ~atts _ist args =
     Rocq_elpi_HOAS.solvegoals2query sigma gls (Rocq_elpi_utils.of_coq_loc loc) ~main:args ~base:(Rocq_elpi_glob_quotation.Query base)
         ~in_elpi_tac_arg:Rocq_elpi_arg_HOAS.(in_elpi_tac ~loc) ~depth:0 state) ()
 
-let run_in_tactic ~loc ?(program = Interp.current_program ()) (qloc,query) _ist =
-  run_tactic_common ~loc program ~main:(fun ~base sigma gls state ->
-    Rocq_elpi_HOAS.txtgoals2query sigma gls qloc ~main:query ~base ~depth:0 state)
-  ()
-
 let loc_merge l1 l2 =
   try Loc.merge l1 l2
   with Failure _ -> l1

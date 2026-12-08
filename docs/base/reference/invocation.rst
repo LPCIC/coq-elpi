@@ -163,6 +163,3 @@ Testing/debugging
 - ``Elpi Query [<qname>] <synterp-code> <interp-code>`` runs
   ``<synterp-code>`` in the current (synterp) program (or in ``<qname>`` if
   specified) and ``<interp-code>`` in the current program (or ``<qname>``).
-- ``elpi query [<qname>] <string> <argument>*`` runs the ``<string>``
-  predicate (that must have the same signature as the default predicate
-  ``solve``).

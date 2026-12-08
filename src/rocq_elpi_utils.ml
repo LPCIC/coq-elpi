@@ -1037,9 +1037,69 @@ let is_sync_anomaly = CErrors.is_sync_anomaly
 
 [%%if coq = "9.0" || coq = "9.1" || coq = "9.2"]
 let push_named = Environ.push_named
+
+(* [d] is the declaration [gd] of a section variable, as seen in a goal: a
+   proof variable may have the same name of a (cleared) section variable, e.g.
+   after [specialize (secvar x)]. The body of a section variable may be
+   missing in a goal, e.g. the one of an opaque [Let] is cleared at proof
+   start, or after a [clearbody]. *)
+let same_section_decl d gd =
+  let open Context.Named.Declaration in
+  d == gd ||
+    Sorts.relevance_equal (get_relevance d) (get_relevance gd) &&
+    Constr.equal (get_type d) (get_type gd) &&
+    match get_value d, get_value gd with
+    | None, _ -> true
+    | Some b, Some gb -> Constr.equal b gb
+    | Some _, None -> false
+
+(* Without a var_status we recognize a section variable by comparing its
+   declaration with the one in the global environment *)
+let is_section_decl ~global_env (_,d) =
+  match Environ.lookup_named (Context.Named.Declaration.get_id d) global_env with
+  | exception Not_found -> false
+  | gd -> same_section_decl d gd
+
+let named_context_of_val_with_status ctx =
+  List.map (fun d -> (), d) (Environ.named_context_of_val ctx)
+
+let remove_named_set ids env =
+  let ctx = Environ.named_context env |>
+    List.filter (fun d -> not (Names.Id.Set.mem (Context.Named.Declaration.get_id d) ids)) in
+  Environ.reset_with_named_context (Environ.val_of_named_context ctx) env
 [%%else]
 let push_named = Environ.push_named ProofVar
+
+let is_section_decl ~global_env (status,d) =
+  Environ.var_status_eq status Environ.SecVar &&
+  Environ.mem_named (Context.Named.Declaration.get_id d) global_env
+
+let named_context_of_val_with_status = Environ.named_context_of_val_with_status
+
+let remove_named_set ids env =
+  let ctx = Environ.named_context_of_val_with_status (Environ.named_context_val env) |>
+    List.filter (fun (_,d) -> not (Names.Id.Set.mem (Context.Named.Declaration.get_id d) ids)) in
+  Environ.reset_with_named_context (Environ.val_of_named_context ctx) env
 [%%endif]
+
+let split_section_named_context ~global_env ctx =
+  let rec aux section = function
+    | d :: rest when is_section_decl ~global_env d -> aux (snd d :: section) rest
+    | rest -> section, List.rev_map snd rest in
+  let section, proof = aux [] (List.rev (named_context_of_val_with_status ctx)) in
+  List.map EConstr.of_named_decl section, List.map EConstr.of_named_decl proof
+
+let section_decl_ids_of_named_context ~global_env ctx =
+  List.fold_left (fun acc (_,d as sd) ->
+    if is_section_decl ~global_env sd then Names.Id.Set.add (Context.Named.Declaration.get_id d) acc
+    else acc) Names.Id.Set.empty (named_context_of_val_with_status ctx)
+
+let section_ids_of_named_context ~global_env ctx =
+  let rec aux section = function
+    | d :: rest when is_section_decl ~global_env d ->
+        aux (Context.Named.Declaration.get_id (snd d) :: section) rest
+    | _ -> section in
+  aux [] (List.rev (named_context_of_val_with_status ctx))
 
 let prune_uvar state ev args =
   let state, ev1 = API.FlexibleData.Elpi.make state in

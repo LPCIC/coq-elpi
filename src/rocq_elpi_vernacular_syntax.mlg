@@ -486,10 +486,6 @@ TACTIC EXTEND elpi_tac
   { EV.run_tactic ~loc:(fst p) (snd p) ~atts ist args }
 | [ "#[" attributes(atts) "]" "elpi" qualified_name(p) elpi_tactic_arg_list(args) ] ->
   { EV.run_tactic ~loc:(fst p) (snd p) ~atts ist args }
-| [ "elpi" "query" ghost(gloc) elpi_string(s) ] ->
-  { EV.run_in_tactic ~loc:gloc s ist }
-| [ "elpi" "query" qualified_name(p) elpi_string(s) ] ->
-  { EV.run_in_tactic ~loc:(fst p) s ~program:(snd p) ist }
 END
 
 (* vim:set ft=ocaml: *)

@@ -383,9 +383,6 @@ val solvegoals2query :
   Evd.evar_map -> Evar.t list -> Elpi.API.Ast.Loc.t -> main:'a list ->
   in_elpi_tac_arg:(base:'base -> depth:int -> ?calldepth:int -> 'b conv_context -> hyp list -> Evd.evar_map -> State.t -> 'a -> State.t * term list * Conversion.extra_goals) ->
   depth:int -> base:'base -> State.t -> State.t * term * Conversion.extra_goals
-val txtgoals2query :
-  Evd.evar_map -> Evar.t list -> Elpi.API.Ast.Loc.t -> main:string ->
-  depth:int -> base:Elpi.API.Compile.program -> State.t -> State.t * term * Conversion.extra_goals
 
 val tclSOLUTION2EVD : eta_contract_solution:bool -> Evd.evar_map -> Elpi.API.Data.solution -> Evar.t list -> unit Proofview.tactic
 val solution2evd : eta_contract_solution:bool -> Evd.evar_map -> Elpi.API.Data.solution -> Evar.Set.t -> Evd.evar_map * Evar.t list * Evar.t list

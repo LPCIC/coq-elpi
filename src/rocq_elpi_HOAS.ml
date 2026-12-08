@@ -1244,6 +1244,24 @@ let in_coq_fresh_annot_id ~depth ~names dbl state t =
   in_coq_fresh ~id_only:true ~depth ~names dbl t state |> get_name
 
 
+(* Section variables which are not available in the goals at hand, because
+   they were cleared. They are not part of the (implicit)
+   section part of the context of elpi goals and evars. *)
+let hidden_section_vars = S.declare_component ~name:"rocq-elpi:hidden-section-variables" ~descriptor:interp_state
+  ~pp:(fun fmt s -> Format.fprintf fmt "%a" Pp.pp_with (Pp.prlist_with_sep Pp.spc Id.print (Id.Set.elements s)))
+  ~init:(fun () -> Id.Set.empty) ~start:(fun _ -> Id.Set.empty) ()
+
+(* The global environment, deprived of the hidden section variables *)
+let get_section_env state =
+  let env = (S.get engine state).global_env in
+  let hidden = S.get hidden_section_vars state in
+  if Id.Set.is_empty hidden then env
+  else
+    let named_ctx = Environ.named_context env in
+    if List.exists (fun d -> Id.Set.mem (Context.Named.Declaration.get_id d) hidden) named_ctx
+    then remove_named_set hidden env
+    else env
+
 let section_ids env =
     let named_ctx = Environ.named_context env in
     Context.Named.fold_inside
@@ -1641,7 +1659,7 @@ let get_options ~depth hyps state =
       ~pp ~pplevel ~using ~inline ~uinstance ~universe_decl ~reversible ~keepunivs
       ~redflags ~no_tc ~algunivs
 let empty_conv_context ~options state =
-  let env = get_global_env state in
+  let env = get_section_env state in
   let section = section_ids env in
   {
     section;
@@ -1726,29 +1744,34 @@ let restrict_conv_context live_db state { proof; proof_len; local; name2db; env;
     else ctx, EConstr.mkProp :: s) local |>
   fun (x,_) -> x
 
-let info_of_undefined_evar ~env ~sigma ~section k =
-  let open Context.Named in
-  let evi = Evd.find_undefined sigma k in
+let proof_context_of_evar_info ~global_env ~filtered_hyps =
+  snd (split_section_named_context ~global_env filtered_hyps)
+
+let section_ids_of_evar ~env sigma k =
+  let EvarInfo info = Evd.find sigma k in
+  section_ids_of_named_context ~global_env:env (Evd.evar_filtered_hyps info)
+
+let ctx_env_of_evar_info ~env ~sigma evi =
   let info = Evarutil.nf_evar_info sigma evi in
   let filtered_hyps = Evd.evar_filtered_hyps info in
-  let ctx = EC.named_context_of_val filtered_hyps in
-  let ctx = ctx |> CList.filter (fun x ->
-    not(CList.mem_f Id.equal (Declaration.get_id x) section)) in
-  Evd.evar_concl info, ctx, Environ.reset_with_named_context filtered_hyps env
+  let evar_env = Environ.reset_with_named_context filtered_hyps env in
+  let ctx = proof_context_of_evar_info ~global_env:env ~filtered_hyps in
+  ctx, evar_env
 
-let info_of_defined_evar ~env ~sigma ~section k =
-  let open Context.Named in
+let info_of_undefined_evar ~env ~sigma k =
+  let evi = Evd.find_undefined sigma k in
+  let ctx, evar_env = ctx_env_of_evar_info ~env ~sigma evi in
+  let ty = Evd.evar_concl evi in
+  ty, ctx, evar_env
+
+let info_of_defined_evar ~env ~sigma k =
   let evi = Evd.find_defined sigma k in
   assert(Option.has_some evi);
-  let info = Evarutil.nf_evar_info sigma (Option.get evi) in
-  let filtered_hyps = Evd.evar_filtered_hyps info in
-  let env = Environ.reset_with_named_context filtered_hyps env in
-  let Evd.Evar_defined bo = Evd.evar_body info in
-  let ty = Retyping.get_type_of env sigma bo in
-  let ctx = EC.named_context_of_val filtered_hyps in
-  let ctx = ctx |> CList.filter (fun x ->
-    not(CList.mem_f Id.equal (Declaration.get_id x) section)) in
-  bo, ty, ctx, env
+  let evi = Option.get evi in
+  let ctx, evar_env = ctx_env_of_evar_info ~env ~sigma evi in
+  let Evd.Evar_defined bo = Evd.evar_body evi in
+  let ty = Retyping.get_type_of evar_env sigma bo in
+  bo, ty, ctx, evar_env
 
 
 (* ******************************************* *)
@@ -1798,7 +1821,9 @@ let rec constr2lp coq_ctx ~calldepth ~depth state t =
          let state, elpi_uvk, _, gsl_t = in_elpi_evar ~calldepth k state in
          gls := gsl_t @ !gls;
          let args = Evd.expand_existential sigma (k, args) in
-         let argno = List.length args - coq_ctx.section_len in
+         let section_len =
+           List.length (section_ids_of_evar ~env:(get_section_env state) sigma k) in
+         let argno = List.length args - section_len in
          if (argno < 0) then 
             nYI "constr2lp: cleared section variables";
          let args = CList.firstn argno args in
@@ -1987,7 +2012,7 @@ let rec postprocess_DeclareEvar calldepth k raw_ev elpi_evk state =
   let { sigma; global_env } as e = S.get engine state in
   debug Pp.(fun () -> str"in_elpi_fresh_evar: unknown " ++ Evar.print k ++ str " <-> " ++ str(pp2string (P.term calldepth) (E.mkUnifVar raw_ev ~args:[] state)) ++ cut () ++
     str (UVMap.show state));
-  let evar_concl, ctx, _ = info_of_undefined_evar ~env:global_env ~sigma ~section:(section_ids global_env) k in
+  let evar_concl, ctx, _ = info_of_undefined_evar ~env:(get_section_env state) ~sigma k in
   let state, evar_decl, gls = in_elpi_evar_info ~calldepth ~env:global_env ~sigma ctx ~raw_ev elpi_evk evar_concl state in
   debug Pp.(fun () -> str"in_elpi_fresh_evar: new decl at depth:" ++ int calldepth ++ str" for " ++ Evar.print k ++ str " <-> " ++ str(pp2string (P.term calldepth) (E.mkUnifVar raw_ev ~args:[] state)) ++ cut () ++
     str(pp2string (P.term calldepth) evar_decl));
@@ -2652,7 +2677,9 @@ and lp2constr ~calldepth syntactic_constraints coq_ctx ~depth state ?(on_ty=fals
         let state, args, gl1 = API.Utils.map_acc (aux ~depth ~on_ty:false) state args in
         let args = List.rev args in
         let section_args =
-          CList.rev_map EC.mkVar (section_ids (get_global_env state)) in
+          let { sigma } = S.get engine state in
+          section_ids_of_evar ~env:(get_section_env state) sigma ext_key |>
+          List.map EC.mkVar in
         let arity = evar_arity ext_key state in
         let ev =
           let { sigma } = S.get engine state in
@@ -2883,13 +2910,61 @@ let show_coq_elpi_engine_mapping state =
 
 let show_all_engine state = show_coq_engine ~with_univs:true state ^ "\n" ^ show_coq_elpi_engine_mapping state
 
+(* Section variables of [env] which are not section variables of some goal,
+   since they were cleared, possibly replaced by a proof variable with the
+   same name (e.g. [specialize (secvar x)]) *)
+let hidden_section_vars_of_goal env sigma k =
+  let all = Id.Set.of_list (section_ids env) in
+  let EvarInfo info = Evd.find sigma k in
+  let present = Id.Set.of_list (section_ids_of_named_context ~global_env:env (Evd.evar_filtered_hyps info)) in
+  Id.Set.diff all present
+
+(* The section variables cleared in a goal: they don't occur in the goal, or
+   they were replaced by a proof variable with the same name *)
+let cleared_section_vars_of_goal env sigma k =
+  let all = Id.Set.of_list (section_ids env) in
+  let EvarInfo info = Evd.find sigma k in
+  Id.Set.diff all (section_decl_ids_of_named_context ~global_env:env (Evd.evar_filtered_hyps info))
+
+let warn_cleared_section_vars =
+  CWarnings.create ~name:"elpi.cleared-section-variables" ~category:elpi_cat
+    Pp.(fun () -> strbrk "The goals do not agree on which section variables \
+      are cleared, hence these section variables may appear in the goals \
+      produced by the tactic.")
+
+(* The section variables cleared in all the goals, if they agree *)
+let common_cleared_section_vars env sigma = function
+  | [] -> Some Id.Set.empty
+  | g :: gs ->
+      let cleared = cleared_section_vars_of_goal env sigma g in
+      if List.for_all (fun g -> Id.Set.equal cleared (cleared_section_vars_of_goal env sigma g)) gs
+      then Some cleared
+      else None
+
+let hidden_section_vars_of_goals env sigma goals =
+  if common_cleared_section_vars env sigma goals = None then warn_cleared_section_vars ();
+  List.fold_left (fun hidden g ->
+    Id.Set.union hidden (hidden_section_vars_of_goal env sigma g)) Id.Set.empty goals
+
+(* Goals can be produced mid-run (eg by coq.ltac.call) by tactics that clear
+   section variables *)
+let hide_cleared_section_vars state k =
+  let hidden = hidden_section_vars_of_goal (get_global_env state) (get_sigma state) k in
+  let current = S.get hidden_section_vars state in
+  if Id.Set.subset hidden current then state
+  else begin
+    warn_cleared_section_vars ();
+    S.set hidden_section_vars state (Id.Set.union hidden current)
+  end
+
 let sealed_goal2lp ~depth ~args ~in_elpi_tac_arg ~base state k =
   let calldepth = depth in
-  let env = get_global_env state in
+  let state = hide_cleared_section_vars state k in
+  let env = get_section_env state in
   let sigma = get_sigma state in
   let state, elpi_goal_evar, elpi_raw_goal_evar, evar_decls = in_elpi_evar ~calldepth k state in
   let evar_concl, goal_ctx, _goal_env =
-    info_of_undefined_evar ~env ~sigma ~section:(section_ids env) k in
+    info_of_undefined_evar ~env ~sigma k in
   let state, g, gls =
     under_coq2elpi_ctx ~calldepth state goal_ctx
       ~mk_ctx_item:(fun _ t -> E.mkApp nablac (E.mkLam t) [])
@@ -2904,10 +2979,10 @@ let sealed_goal2lp ~depth ~args ~in_elpi_tac_arg ~base state k =
 
 let sealed_solved_goal2lp ~depth state k =
   let calldepth = depth in
-  let env = get_global_env state in
+  let env = get_section_env state in
   let sigma = get_sigma state in
   let evar_body, evar_concl, goal_ctx, _goal_env =
-    info_of_defined_evar ~env ~sigma ~section:(section_ids env) k in
+    info_of_defined_evar ~env ~sigma k in
   let state, g, gls =
     under_coq2elpi_ctx ~calldepth state goal_ctx
       ~mk_ctx_item:(fun _ t -> E.mkApp nablac (E.mkLam t) [])
@@ -2919,6 +2994,7 @@ let sealed_solved_goal2lp ~depth state k =
 let solvegoal2query sigma goals loc args ~in_elpi_tac_arg ~depth:calldepth ~base state =
 
   let state = S.set engine state (from_env_sigma (get_global_env state) sigma) in
+  let state = S.set hidden_section_vars state (hidden_section_vars_of_goals (get_global_env state) sigma goals) in
 
   debug Pp.(fun () -> str"initial coq sigma:\n" ++ str (show_all_engine state));
   debug Pp.(fun () -> str"initial coq goals:\n" ++ prlist_with_sep spc Evar.print goals);
@@ -2950,38 +3026,11 @@ let sealed_maybe_solved_goal2lp ~depth state k =
   else sealed_goal2lp ~depth state k 
 
 
-let customtac2query sigma goals loc text ~depth:calldepth ~base state =
-  match goals with
-  | [] | _ :: _ :: _ ->
-     CErrors.user_err Pp.(str "elpi query can only be used on one goal")
-  | [goal] ->
-    let EvarInfo info = Evd.find sigma goal in
-    let env = get_global_env state in
-    let env = Environ.reset_with_named_context (Evd.evar_filtered_hyps info) env in
-    if not (Evd.is_undefined sigma goal) then
-      err Pp.(str (Printf.sprintf "Evar %d is not a goal" (Evar.repr goal)));
-    let state = S.set engine state (from_env_sigma env sigma) in
-    let state, elpi_goal_evar, elpi_raw_goal_evar, evar_decls = in_elpi_evar ~calldepth goal  state in
-    let evar_concl, goal_ctx, goal_env =
-      info_of_undefined_evar ~env ~sigma ~section:(section_ids env) goal in
-    let state, query, gls =
-      under_coq2elpi_ctx ~calldepth state goal_ctx
-      (fun coq_ctx ~depth state ->
-          let q = API.Quotation.elpi ~language:API.Quotation.elpi_language state loc text in
-          let _amap, q = API.RawQuery.term_to_raw_term state base ~depth q in
-          state, q, []) in
-    debug Pp.(fun () -> str"engine: " ++ str (show_coq_engine state));
-    state, query, evar_decls @ gls
-;;
-
 (* type 'arg tactic_main = Solve of 'arg list | Custom of string *)
 
 let solvegoals2query sigma goals loc ~main:args ~in_elpi_tac_arg ~depth ~base state =
   solvegoal2query sigma goals loc args ~in_elpi_tac_arg ~depth ~base state
     
-let txtgoals2query sigma goals loc ~main:text ~depth ~base state =
-  customtac2query sigma goals loc text ~depth ~base state
-  
 let eat_n_lambdas ~depth t upto state =
   let open E in
   let rec aux n t =
@@ -3085,7 +3134,7 @@ let elpi_solution_to_coq_solution ~eta_contract_solution ~calldepth syntactic_co
       | Some t ->
 
        (* The canonical context in which have to port the solution found by elpi *)
-       let _, ctx, _ = info_of_undefined_evar ~env:global_env ~sigma ~section:(section_ids global_env) k in
+       let _, ctx, _ = info_of_undefined_evar ~env:(get_section_env state) ~sigma k in
 
        (* under_coq_ctx is tied to elpi terms, while here I need the coq_ctx to
           convert the term back, hence this spill hack *)
@@ -3208,6 +3257,25 @@ let solution2evd ~eta_contract_solution sigma0 { API.Data.constraints; assignmen
   declared_goals,
   shelved_goals
 
+(* Clear the section variables in [cleared], unless something (still)
+   depends on them. Clearing goes by name, but a proof variable may have the
+   name of a cleared section variable, hence we only consider section
+   variables. *)
+let tclCLEAR_SECTION_VARS cleared =
+  Proofview.Goal.enter (fun gl ->
+    let env = Proofview.Goal.env gl in
+    let section = section_decl_ids_of_named_context ~global_env:(Global.env ()) (Environ.named_context_val env) in
+    let to_clear = Id.Set.inter cleared section in
+    if Id.Set.is_empty to_clear then Proofview.tclUNIT ()
+    else
+      (* innermost first, so that a cleared variable does not prevent
+         clearing the ones it depends on *)
+      Proofview.Goal.hyps gl |> List.filter_map (fun d ->
+        let id = Context.Named.Declaration.get_id d in
+        if Id.Set.mem id to_clear then Some id else None) |>
+      List.map (fun id -> Tacticals.tclTRY (Tactics.clear [id])) |>
+      Tacticals.tclTHENLIST)
+
 let tclSOLUTION2EVD ~eta_contract_solution sigma0 solution gls =
   let open Proofview.Unsafe in
   let open Tacticals in
@@ -3219,13 +3287,22 @@ let tclSOLUTION2EVD ~eta_contract_solution sigma0 solution gls =
     let future_goals, sigma = Evd.pop_future_goals sigma in
     let future_goals = Evd.FutureGoals.map_filter (Proofview.Unsafe.advance sigma) future_goals in
     let future_goals = Evd.FutureGoals.filter (fun ev -> not @@ List.mem ev (Evd.shelf sigma) && not @@ List.mem ev shelved_goals) future_goals in
-    let sigma = Proofview.Unsafe.mark_as_goals sigma (Evd.FutureGoals.comb future_goals @ declared_goals) in
-    let comb = CList.map (fun x -> Proofview.with_empty_state x) (Evd.FutureGoals.comb future_goals @ declared_goals) in
+    let goals = Evd.FutureGoals.comb future_goals @ declared_goals in
+    let sigma = Proofview.Unsafe.mark_as_goals sigma goals in
+    let comb = CList.map (fun x -> Proofview.with_empty_state x) goals in
+
+    (* The section variables cleared in the input goals stay cleared in the
+       output goals (when the input goals agree on them) *)
+    let clear_section_vars =
+      match common_cleared_section_vars (Global.env ()) sigma0 gls with
+      | Some cleared when not (Id.Set.is_empty cleared) -> tclCLEAR_SECTION_VARS cleared
+      | _ -> Proofview.tclUNIT () in
 
   tclTHENLIST [
     tclEVARS sigma;
     tclSETGOALS @@ comb;
-    tclNEWSHELVED shelved_goals
+    tclNEWSHELVED shelved_goals;
+    clear_section_vars;
   ]
 
 
@@ -3240,10 +3317,8 @@ let set_current_sigma ~depth state sigma =
       match Evd.evar_body info with
       | Evd.Evar_empty -> acc
       | Evd.Evar_defined c ->
-          let ctx = Evd.evar_filtered_context info in
-          let env = get_global_env state in
-          let section_ids = section_ids env in
-          let ctx = ctx |> CList.filter (fun e -> let id = Context.Named.Declaration.get_id e in not(List.mem id section_ids)) in
+          let env = get_section_env state in
+          let ctx = proof_context_of_evar_info ~global_env:env ~filtered_hyps:(Evd.evar_filtered_hyps info) in
           let assigned = E.mkUnifVar elpi_evk ~args:[] state in
           debug Pp.(fun () ->
               str"set_current_sigma: preparing assignment for " ++ str (pp2string (P.term depth) assigned) ++
@@ -4728,12 +4803,13 @@ let rec lp2goal ~depth hyps syntactic_constraints state t =
 
 let goal2lp ~depth syntactic_constraints state coq_ctx k =
   let calldepth = depth in
-  let env = get_global_env state in
+  let state = hide_cleared_section_vars state k in
+  let env = get_section_env state in
   let sigma = get_sigma state in
   let state, elpi_goal_evar, elpi_raw_goal_evar, evar_decls =
     in_elpi_evar ~calldepth k state in
   let evar_concl, goal_ctx, _goal_env =
-    info_of_undefined_evar ~env ~sigma ~section:(section_ids env) k in
+    info_of_undefined_evar ~env ~sigma k in
 
   let same_ctx sigma c1 c2 =
     let eq_named_declaration =

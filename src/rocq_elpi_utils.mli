@@ -114,6 +114,27 @@ val is_sync_anomaly : exn -> bool
 
 val push_named : Constr.named_declaration -> Environ.env -> Environ.env
 
+(** [remove_named_set ids env] removes [ids] from the named context of [env]
+    (and resets its rel context) *)
+val remove_named_set : Names.Id.Set.t -> Environ.env -> Environ.env
+
+(** [split_section_named_context ~global_env ctx] splits the named
+    context of an evar into its section part (the outermost section variables
+    of [global_env]) and its proof part, both innermost first. A proof variable
+    can have the same name of a cleared section variable, so names are not
+    enough. *)
+val split_section_named_context : global_env:Environ.env ->
+  Environ.named_context_val -> EConstr.named_context * EConstr.named_context
+
+(** The names of all the section variables in the context, wherever they are
+    (not only the ones in the section part) *)
+val section_decl_ids_of_named_context : global_env:Environ.env ->
+  Environ.named_context_val -> Names.Id.Set.t
+
+(** The names of the section part, innermost first *)
+val section_ids_of_named_context : global_env:Environ.env ->
+  Environ.named_context_val -> Names.Id.t list
+
 val get_projection_constant : Environ.env -> Names.Projection.Repr.t -> Names.Constant.t
 
 val prune_uvar : Elpi.API.State.t -> Elpi.API.FlexibleData.Elpi.t -> Elpi.API.RawData.term list -> Elpi.API.State.t * Elpi.API.Conversion.extra_goal
