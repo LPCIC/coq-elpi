@@ -3,6 +3,9 @@
 ### HOAS:
 - Fix confusion between section variables and proof variables with the same name
 
+### Tactics:
+- Remove the `elpi query` tactic
+
 # [3.7.0] 22/11/2026
 
 Requires Elpi 4.1.0 and Rocq 9.0, 9.1, 9.2 and 9.3.

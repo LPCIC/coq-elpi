@@ -66,7 +66,6 @@ val document_builtins : unit -> unit
 
 
 val run_tactic : loc:Loc.t -> qualified_name -> atts:Attributes.vernac_flags -> Tacinterp.interp_sign -> Tac.top list -> unit Proofview.tactic
-val run_in_tactic : loc:Loc.t -> ?program:qualified_name -> Elpi.API.Ast.Loc.t * string -> Tacinterp.interp_sign -> unit Proofview.tactic
 
 (* move to synterp *)
 val export_command : atts:proof option -> ?as_:qualified_name -> qualified_name -> unit

@@ -1035,6 +1035,9 @@ let is_sync_anomaly = function
 let is_sync_anomaly = CErrors.is_sync_anomaly
 [%%endif]
 
+[%%if coq = "9.0" || coq = "9.1" || coq = "9.2"]
+let push_named = Environ.push_named
+
 (* [d] is the declaration [gd] of a section variable, as seen in a goal: a
    proof variable may have the same name of a (cleared) section variable, e.g.
    after [specialize (secvar x)]. The body of a section variable may be
@@ -1050,9 +1053,6 @@ let same_section_decl d gd =
     | Some b, Some gb -> Constr.equal b gb
     | Some _, None -> false
 
-[%%if coq = "9.0" || coq = "9.1" || coq = "9.2"]
-let push_named = Environ.push_named
-
 (* Without a var_status we recognize a section variable by comparing its
    declaration with the one in the global environment *)
 let is_section_decl ~global_env (_,d) =
@@ -1063,8 +1063,6 @@ let is_section_decl ~global_env (_,d) =
 let named_context_of_val_with_status ctx =
   List.map (fun d -> (), d) (Environ.named_context_of_val ctx)
 
-let as_section_named_context_val ctx = ctx
-
 let remove_named_set ids env =
   let ctx = Environ.named_context env |>
     List.filter (fun d -> not (Names.Id.Set.mem (Context.Named.Declaration.get_id d) ids)) in
@@ -1072,21 +1070,11 @@ let remove_named_set ids env =
 [%%else]
 let push_named = Environ.push_named ProofVar
 
-(* [global_env] is the authority on what is a section variable, since it may
-   not be the real global environment: e.g. the goal context is used in
-   place of the section by [elpi query] (tactic) *)
 let is_section_decl ~global_env (status,d) =
-  let id = Context.Named.Declaration.get_id d in
-  match Environ.lookup_named id global_env with
-  | exception Not_found -> false
-  | gd ->
-    Environ.var_status_eq (Environ.var_status id global_env) Environ.SecVar &&
-    (Environ.var_status_eq status Environ.SecVar || same_section_decl d gd)
+  Environ.var_status_eq status Environ.SecVar &&
+  Environ.mem_named (Context.Named.Declaration.get_id d) global_env
 
 let named_context_of_val_with_status = Environ.named_context_of_val_with_status
-
-let as_section_named_context_val ctx =
-  Environ.map_named_val (fun _ d -> Environ.SecVar, d) ctx
 
 let remove_named_set ids env =
   let ctx = Environ.named_context_of_val_with_status (Environ.named_context_val env) |>

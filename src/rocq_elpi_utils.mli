@@ -126,10 +126,6 @@ val remove_named_set : Names.Id.Set.t -> Environ.env -> Environ.env
 val split_section_named_context : global_env:Environ.env ->
   Environ.named_context_val -> EConstr.named_context * EConstr.named_context
 
-(** All the variables of the context are marked as section variables
-    (no-op before Rocq 9.3) *)
-val as_section_named_context_val : Environ.named_context_val -> Environ.named_context_val
-
 (** The names of all the section variables in the context, wherever they are
     (not only the ones in the section part) *)
 val section_decl_ids_of_named_context : global_env:Environ.env ->

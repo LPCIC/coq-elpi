@@ -79,15 +79,6 @@ Section s2bis.
     - Check HP : forall n, n = n. exact I.
   Qed.
 
-  (* in elpi query the whole goal context is implicit, as the section is *)
-  Goal forall y : nat, y = y /\ b = b.
-  Proof.
-    intro y.
-    specialize (HP 0).
-    elpi query lp:{{ coq.say "query ok" }}.
-    split; reflexivity.
-  Qed.
-
 End s2bis.
 
 (* The body of a section variable is not visible in goals for opaque Let,

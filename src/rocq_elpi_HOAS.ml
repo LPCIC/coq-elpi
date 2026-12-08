@@ -3029,39 +3029,11 @@ let sealed_maybe_solved_goal2lp ~depth state k =
   else sealed_goal2lp ~depth state k 
 
 
-let customtac2query sigma goals loc text ~depth:calldepth ~base state =
-  match goals with
-  | [] | _ :: _ :: _ ->
-     CErrors.user_err Pp.(str "elpi query can only be used on one goal")
-  | [goal] ->
-    let EvarInfo info = Evd.find sigma goal in
-    let env = get_global_env state in
-    (* the goal context plays the role of the section: it is implicit *)
-    let env = Environ.reset_with_named_context (as_section_named_context_val (Evd.evar_filtered_hyps info)) env in
-    if not (Evd.is_undefined sigma goal) then
-      err Pp.(str (Printf.sprintf "Evar %d is not a goal" (Evar.repr goal)));
-    let state = S.set engine state (from_env_sigma env sigma) in
-    let state, elpi_goal_evar, elpi_raw_goal_evar, evar_decls = in_elpi_evar ~calldepth goal  state in
-    let evar_concl, goal_ctx, goal_env =
-      info_of_undefined_evar ~env ~sigma goal in
-    let state, query, gls =
-      under_coq2elpi_ctx ~calldepth state goal_ctx
-      (fun coq_ctx ~depth state ->
-          let q = API.Quotation.elpi ~language:API.Quotation.elpi_language state loc text in
-          let _amap, q = API.RawQuery.term_to_raw_term state base ~depth q in
-          state, q, []) in
-    debug Pp.(fun () -> str"engine: " ++ str (show_coq_engine state));
-    state, query, evar_decls @ gls
-;;
-
 (* type 'arg tactic_main = Solve of 'arg list | Custom of string *)
 
 let solvegoals2query sigma goals loc ~main:args ~in_elpi_tac_arg ~depth ~base state =
   solvegoal2query sigma goals loc args ~in_elpi_tac_arg ~depth ~base state
     
-let txtgoals2query sigma goals loc ~main:text ~depth ~base state =
-  customtac2query sigma goals loc text ~depth ~base state
-  
 let eat_n_lambdas ~depth t upto state =
   let open E in
   let rec aux n t =
