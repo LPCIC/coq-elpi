@@ -212,3 +212,20 @@ Module InductionNonUniform.
   Redirect "tmp" Check na_induction : forall (P : forall A, (A -> Type) -> na A -> Type) (P0 : forall A, (A -> Type) -> nb A -> Type), (forall A PA b, P0 (seq A) (is_seq A PA) b -> P A PA (NA A b)) -> (forall A PA, P A PA (NE A)) -> (forall A PA a, P A PA a -> P0 A PA (NB A a)) -> forall A PA s1, is_na A PA s1 -> P A PA s1.
   Redirect "tmp" Check nb_induction : forall (P : forall A, (A -> Type) -> na A -> Type) (P0 : forall A, (A -> Type) -> nb A -> Type), (forall A PA b, P0 (seq A) (is_seq A PA) b -> P A PA (NA A b)) -> (forall A PA, P A PA (NE A)) -> (forall A PA a, P A PA a -> P0 A PA (NB A a)) -> forall A PA s1, is_nb A PA s1 -> P0 A PA s1.
 End InductionNonUniform.
+
+Module InductionCoInductive.
+  CoInductive sa := SA (n : peano) (b : sb) with sb := SB (a : sa).
+  Elpi derive.param1 sa.
+  Fail Elpi derive.induction sa.
+End InductionCoInductive.
+
+(* the members of a block can live in different sorts *)
+Module InductionMixedSorts.
+  Inductive mt : Type := MT (p : mp) | MT0
+  with mp : Prop := MP (t : mt) | MP0.
+
+  #[only(param1,param1_functor,induction)] derive mt.
+
+  Redirect "tmp" Check mt_induction : forall (P : mt -> Type) (P0 : mp -> Prop), (forall p, P0 p -> P (MT p)) -> P MT0 -> (forall t, P t -> P0 (MP t)) -> P0 MP0 -> forall s1, is_mt s1 -> P s1.
+  Redirect "tmp" Check mp_induction : forall (P : mt -> Type) (P0 : mp -> Prop), (forall p, P0 p -> P (MT p)) -> P MT0 -> (forall t, P t -> P0 (MP t)) -> P0 MP0 -> forall s1, is_mp s1 -> P0 s1.
+End InductionMixedSorts.

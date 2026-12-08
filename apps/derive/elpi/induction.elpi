@@ -122,7 +122,9 @@ symb spec : inductive -> inductive -> term -> term -> list term -> list term -> 
 
 func spec-of inductive -> spec.
 spec-of GR (spec GR GRR (global (indt GRR)) Arity K KT) :-
-  reali (global (indt GR)) (global (indt GRR)),
+  assert! (reali (global (indt GR)) (global (indt GRR))) {calc (
+    "derive.induction: no unary parametricity translation for " ^
+    {coq.gref->id (indt GR)} ^ ", use derive.param1 first")},
   coq.env.indt GRR _ _ _ Arity KGR KT,
   std.map KGR (k\r\ r = global (indc k)) K.
 
@@ -156,14 +158,16 @@ prove-clause (spec _ _ IsT Arity _ _) F C :-
 func arity-length term -> int.
 arity-length (prod _ _ T) N :- !, (pi x\ arity-length (T x) M), N is M + 1.
 arity-length (sort _) 0 :- !.
-arity-length _ _ :- stop "derive.induction: mutual indexed data types not supported".
+arity-length X N :- whd1 X X1, !, arity-length X1 N.
+arity-length _ _ :- stop "derive.induction: unexpected arity".
 
 % the type of the recursive function for IsT: forall idx x, IsT idx x -> P idx x
 func fix-ty term, term -> term.
 fix-ty IsT (prod N S T) (prod N S R) :- !,
   @pi-decl N S x\ fix-ty {coq.mk-app IsT [x]} (T x) (R x).
 fix-ty IsT (sort _) (prod `x` IsT _\ P) :- !, copy IsT P.
-fix-ty _ _ _ :- stop "derive.induction: mutual indexed data types not supported".
+fix-ty IsT X Ty :- whd1 X X1, !, fix-ty IsT X1 Ty.
+fix-ty _ _ _ :- stop "derive.induction: unexpected arity".
 
 % the body of the recursive function for IsT, as for a single inductive
 func fix-body spec -> term.
@@ -198,6 +202,13 @@ hyps [K|KS] [KT|KTS] All Focus (fun HN HTy R) :-
     induction-hyp-db K h =!=>
       hyps KS KTS All Focus (R h).
 
+% the members of a block can live in different sorts, hence the type of the
+% motive depends on the elimination of each member
+func motive-ty inductive, term -> term.
+motive-ty GR Arity PTy :- coq.env.informative? GR, !,
+  informative =!=> truncated-predicate-ty Arity PTy.
+motive-ty _ Arity PTy :- truncated-predicate-ty Arity PTy.
+
 % abstracts a motive for each member of the block
 func motives list spec, list spec, list term, int -> term.
 motives All [] RevPs Focus R :- !,
@@ -206,8 +217,8 @@ motives All [] RevPs Focus R :- !,
   std.flatten Clauses Subst,
   constructors All K KT,
   Subst ==> hyps K KT All Focus R.
-motives All [spec _ _ _ Arity _ _|SS] RevPs Focus (fun `P` PTy R) :-
-  truncated-predicate-ty Arity PTy,
+motives All [spec GR _ _ Arity _ _|SS] RevPs Focus (fun `P` PTy R) :-
+  motive-ty GR Arity PTy,
   @pi-decl `P` PTy p\ motives All SS [p|RevPs] Focus (R p).
 
 % abstracts the parameters of the block
@@ -228,7 +239,7 @@ add-consts All [spec GR _ _ _ _ _|SS] Selected Prefix Lno Focus [Clause|CS] :- s
   derive.mutual.selected-prefix Selected Prefix GR P,
   Name is P ^ "induction",
   coq.ensure-fresh-global-id Name FName,
-  coq.env.add-const FName R Ty @transparent! I,
+  coq.env.add-const FName R Ty _ I,
   Clause = (induction-db GR (global (const I)) :- !),
   coq.elpi.accumulate _ "derive.induction.db" (clause _ (before "induction-db:fail") Clause),
   Focus1 is Focus + 1,
@@ -239,10 +250,10 @@ func main inductive, list inductive, string -> list (pred).
 main Selected GRS Prefix Clauses :- std.do! [
   std.map GRS spec-of Specs,
   Specs = [spec _ GRR _ _ _ _|_],
-  coq.env.indt GRR _ Lno Luno _ _ _,
+  coq.env.indt GRR Ind Lno Luno _ _ _,
+  assert! (Ind = tt) "derive.induction: Coinductive types are not supported",
   assert! (Lno = Luno) "derive.induction: Non-uniform parameters not supported",
-  if (coq.env.informative? GRR) (Informative = [informative]) (Informative = []),
-  Informative =!=> add-consts Specs Specs Selected Prefix Lno 0 Clauses
+  add-consts Specs Specs Selected Prefix Lno 0 Clauses
 ].
 
 }
