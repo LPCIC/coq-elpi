@@ -1664,7 +1664,7 @@ jobs:
         "rocq-master" --argstr job "mathcomp-ssreflect"
   mathcomp-word:
     needs:
-    - coq
+    - rocq-core
     - mathcomp-algebra
     - mathcomp-ssreflect
     - mathcomp-fingroup
@@ -1720,9 +1720,9 @@ jobs:
         \n    sleep 30\n  fi\nelse\n  echo \"CI target already built\"\n  echo \"\
         status=fetched\" >> $GITHUB_OUTPUT\nfi\n"
     - if: steps.stepCheck.outputs.status != 'fetched'
-      name: 'Building/fetching previous CI target: coq'
+      name: 'Building/fetching previous CI target: rocq-core'
       run: NIXPKGS_ALLOW_UNFREE=1 nix-build --no-out-link --argstr bundle 
-        "rocq-master" --argstr job "coq"
+        "rocq-master" --argstr job "rocq-core"
     - if: steps.stepCheck.outputs.status != 'fetched'
       name: 'Building/fetching previous CI target: mathcomp-algebra'
       run: NIXPKGS_ALLOW_UNFREE=1 nix-build --no-out-link --argstr bundle 
@@ -2415,7 +2415,15 @@ jobs:
 name: Nix CI for bundle rocq-master
 on:
   pull_request:
-    branches: [ master ]
+    paths:
+    - .github/workflows/nix-action-rocq-master.yml
+  pull_request_target:
+    paths-ignore:
+    - .github/workflows/nix-action-rocq-master.yml
+    types:
+    - opened
+    - synchronize
+    - reopened
   push:
     branches:
     - master
