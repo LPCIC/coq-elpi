@@ -1,0 +1,9 @@
+; The tests in this directory need proof workers, so they get their own
+; theory: the flag that starts the workers applies to a whole theory.
+(rocq.theory
+ (name elpi.tests_async)
+ (package rocq-elpi-tests)
+ (flags
+  (:standard -async-proofs-tac-j 2))
+ (plugins rocq-elpi.elpi)
+ (theories elpi))
