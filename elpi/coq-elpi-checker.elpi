@@ -7,9 +7,9 @@
 :before "default-typechecking-error"
 error [] _ :- !.
 :before "default-typechecking-error"
-error [pr L M] tt :- !, coq.error L M.
+error [pr L M] tt :- !, @located! (some L) ==> coq.error M.
 :before "default-typechecking-error"
-error [pr L M|MS] tt :- Msgs = [pr L M|MS], all-same-loc L Msgs, !, coq.error L "At least one of the following errors holds:" {error-concat-noloc Msgs}.
+error [pr L M|MS] tt :- Msgs = [pr L M|MS], all-same-loc L Msgs, !, @located! (some L) ==> coq.error "At least one of the following errors holds:" {error-concat-noloc Msgs}.
 :before "default-typechecking-error"
 error Msgs tt :- !, coq.error "At least one of the following errors holds:" {error-concat Msgs}.
 
@@ -27,4 +27,4 @@ func all-same-loc loc, list (pair loc string) ->.
 all-same-loc L XS :- std.forall XS (x\sigma s\x = pr L s).
 
 :before "default-typechecking-warning"
-warning L M :- !, coq.warning "elpi" "elpi.typecheck" L M.
+warning L M :- !, @located! (some L) ==> coq.warning "elpi" "elpi.typecheck" M.

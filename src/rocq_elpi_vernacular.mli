@@ -20,7 +20,7 @@ type atts = ((clause_scope * (Str.regexp list option * Str.regexp list option)) 
 module type Common = sig
 
   val get_and_compile :
-    loc:Loc.t -> qualified_name -> (Elpi.API.Compile.program * bool) option
+    loc:Loc.t -> qualified_name -> (Elpi.API.Compile.program * Rocq_elpi_utils.args_mode) option
   val run : loc:Loc.t ->
     Elpi.API.Compile.program -> query ->
     Elpi.API.Execute.outcome
@@ -43,8 +43,8 @@ module type Common = sig
   val bound_steps   : atts:phase option -> int -> unit
   val print         : atts:phase option -> loc:Loc.t -> name:qualified_name -> args:string list -> string -> unit
 
-  val create_program : atts:bool option -> loc:Loc.t -> program_name -> init:(Elpi.API.Ast.Loc.t * string) -> unit
-  val create_command : atts:bool option -> loc:Loc.t -> program_name -> unit
+  val create_program : atts:Rocq_elpi_utils.args_mode option -> loc:Loc.t -> program_name -> init:(Elpi.API.Ast.Loc.t * string) -> unit
+  val create_command : atts:Rocq_elpi_utils.args_mode option -> loc:Loc.t -> program_name -> unit
   val create_tactic : loc:Loc.t -> program_name -> unit
   val create_db : atts:phase option -> loc:Loc.t -> program_name -> init:(Elpi.API.Ast.Loc.t * string) -> unit
   val create_file : atts:phase option -> loc:Loc.t -> program_name -> init:(Elpi.API.Ast.Loc.t * string) -> unit

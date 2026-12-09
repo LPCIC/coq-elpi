@@ -1,10 +1,34 @@
 # Unreleased
 
-### HOAS:
-- Fix confusion between section variables and proof variables with the same name
-
 ### Tactics:
 - Remove the `elpi query` tactic
+
+### HOAS:
+- Fix confusion between section variables and proof variables with the same name
+- New term constructor `located : term -> loc -> term`
+- New attribute `#[arguments(raw(located))]` for commands and programs: raw
+  arguments (terms and declarations) have each subterm written by the user
+  wrapped in `located T Loc`, unless it has the same location of its closest
+  located ancestor. These wrappers are dropped when a term is read back by
+  Rocq, and the predicates in `elpi/` that inspect terms see through them
+- `coq.elaborate-skeleton` and `coq.elaborate-ty-skeleton` pass the locations
+  of `located` subterms to Rocq
+- The error messages of `coq.typecheck`, `coq.elaborate-skeleton` and similar
+  APIs start with the location of the error, when Rocq gives one, in the format
+  `File "...", line ..., column ..., characters ...-...:`
+
+### API:
+- New `coq.diagnostic->loc` to extract the location from the header of an
+  error message
+- New `coq.strip-located` to remove the `located` nodes from a term
+- New `@located! OLoc` option to locate the messages of `coq.info`,
+  `coq.notice`, `coq.say`, `coq.debug`, `coq.warn`, `coq.warning`,
+  `coq.error` and `coq.ltac.fail`
+- `std.fatal-error-w-data`, hence `std.assert-ok!`, locates the error if the
+  data is an error message with a location header
+- Breaking change: `coq.error`, `coq.warn` and `coq.warning` no longer take
+  the location of the message from their first argument, use
+  `@located! (some Loc) ==> coq.error ...` instead
 
 # [3.7.0] 22/11/2026
 

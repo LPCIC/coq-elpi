@@ -168,4 +168,5 @@ symb context-end  : context-decl.
 typeabbrev field-attributes (list field-attribute).
 
 macro @global!   :- get-option "coq:locality" "global".
+macro @located! OL :- get-option "coq:located" (OL : option loc).
 macro @local!    :- get-option "coq:locality" "local".

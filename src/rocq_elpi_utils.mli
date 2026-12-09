@@ -94,6 +94,10 @@ val detype_closed_glob : Environ.env -> Evd.evar_map -> Ltac_pretype.closed_glob
 val detype_to_pattern : Environ.env -> Evd.evar_map -> EConstr.t -> Names.Id.Set.t * Pattern.constr_pattern
 
 type qualified_name = string list
+
+(* How command arguments are passed to Elpi: elaborated by Rocq, raw (just
+   globalized), or raw with each subterm wrapped in (located T Loc) *)
+type args_mode = Elaborated | Raw | RawLocated
 val compare_qualified_name : qualified_name -> qualified_name -> int
 val pr_qualified_name : qualified_name -> Pp.t
 val show_qualified_name : qualified_name -> string

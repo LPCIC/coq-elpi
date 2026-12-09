@@ -938,6 +938,10 @@ let detype_to_pattern env sigma c =
 
 type qualified_name = string list
 
+(* How command arguments are passed to Elpi: elaborated by Rocq, raw (just
+   globalized), or raw with each subterm wrapped in (located T Loc) *)
+type args_mode = Elaborated | Raw | RawLocated
+
 let compare_qualified_name = Stdlib.compare
 let pr_qualified_name = Pp.prlist_with_sep (fun () -> Pp.str ".") Pp.str
 let show_qualified_name = String.concat "."

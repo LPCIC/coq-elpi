@@ -144,7 +144,7 @@ val in_elpi_cmd :
   ?calldepth:int -> 
   Rocq_elpi_HOAS.full Rocq_elpi_HOAS.conv_context ->
   Elpi.API.State.t ->
-  raw:bool ->
+  mode:Rocq_elpi_utils.args_mode ->
   Cmd.top ->
   Elpi.API.State.t * term * Elpi.API.Conversion.extra_goals
 val in_elpi_cmd_synterp :

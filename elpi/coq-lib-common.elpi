@@ -9,8 +9,10 @@ fatal-error M :- !, stop M.
 
 :before "default-fatal-error-w-data"
 fatal-error-w-data Msg Data :- !,
-  term_to_string Data DataS,
-  M is Msg ^ ": " ^ DataS, stop M.
+  if (is_cdata Data "string")
+     (coq.diagnostic->loc (error {std.unsafe-cast Data}) OL (error DataS),
+      M is Msg ^ ": " ^ DataS, @located! OL ==> stop M)
+     (term_to_string Data DataS, M is Msg ^ ": " ^ DataS, stop M).
 
 :before "default-debug-print"
 debug-print M Data :- !, coq.debug M Data.

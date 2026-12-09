@@ -1186,7 +1186,7 @@ let dest_idecl raw_indt =
 let interp_mutual_inductive ~flags ~env ~uniform ~private_ind ?typing_flags ~udecl x =
   ComInductive.interp_mutual_inductive ~env ~flags ~uniform ~private_ind ?typing_flags udecl x
 
-let in_elpi_cmd ~loc ~depth ~base ?calldepth (coq_ctx : full conv_context) state ~raw (x : Cmd.top) =
+let in_elpi_cmd_aux ~loc ~depth ~base ?calldepth (coq_ctx : full conv_context) state ~raw (x : Cmd.top) =
   let open Cmd in
   let hyps = coq_ctx.hyps in
   (* inductives and records are elaborated by Rocq in the global environment *)
@@ -1259,6 +1259,14 @@ let in_elpi_cmd ~loc ~depth ~base ?calldepth (coq_ctx : full conv_context) state
   | Term (ist,glob_or_expr) ->
       let sigma = get_sigma state in
       in_elpi_elab_term_arg ~depth ?calldepth state coq_ctx hyps sigma ist glob_or_expr
+
+let in_elpi_cmd ~loc ~depth ~base ?calldepth (coq_ctx : full conv_context) state ~mode (x : Cmd.top) =
+  match mode with
+  | Rocq_elpi_utils.Elaborated -> in_elpi_cmd_aux ~loc ~depth ~base ?calldepth coq_ctx state ~raw:false x
+  | Rocq_elpi_utils.Raw -> in_elpi_cmd_aux ~loc ~depth ~base ?calldepth coq_ctx state ~raw:true x
+  | Rocq_elpi_utils.RawLocated ->
+      Rocq_elpi_glob_quotation.with_located_mode true state (fun state ->
+        in_elpi_cmd_aux ~loc ~depth ~base ?calldepth coq_ctx state ~raw:true x)
 
 type coq_arg = Cint of int | Cstr of string | Ctrm of EConstr.t | CLtac1 of Tac.top_ltac_tactic
 

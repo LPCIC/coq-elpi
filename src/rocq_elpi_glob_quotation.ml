@@ -51,6 +51,19 @@ let glob_ctx : glob_ctx option S.component =
 
 let set_glob_ctx state e = S.set glob_ctx state (Some e)
 
+(* When set, gterm2lp wraps each subterm written by the user in (located T Loc).
+   Used for #[arguments(raw(located))] *)
+let located_mode : bool S.component =
+  S.declare_component ~name:"rocq-elpi:glob-located-mode" ~descriptor:interp_state
+    ~pp:(fun fmt b -> Format.fprintf fmt "%b" b) ~init:(fun () -> false)
+    ~start:(fun x -> x) ()
+
+let with_located_mode b state f =
+  let old = S.get located_mode state in
+  let state = S.set located_mode state b in
+  let state, x, y = f state in
+  S.set located_mode state old, x, y
+
 
 let ensure_some f = function
  | None -> Some (f (empty_glob_ctx (Global.env ())))
@@ -352,7 +365,23 @@ let unfold_glob_instance u = (false, false, fst u, snd u)
 let unfold_glob_instance u = (u.extensible_qualities, u.extensible_univlevels, u.qualities, u.univlevels)
 [%%endif]
 
+(* Nodes not written by the user, or that are not Rocq terms *)
+let is_not_user_written x =
+  match DAst.get x with
+  | GGenarg _ -> true
+  | GHole (GImplicitArg _ | GInternalHole | GBinderType _ | GCasesType | GImpossibleCase) -> true
+  | _ -> false
+
 let gterm2lpast ~pattern ~language state glob =
+
+  let located = not pattern && S.get located_mode state in
+  (* enclosing is the loc of the closest located ancestor: a subterm with the
+     same loc is not located, e.g. the expansion S O of the number notation 1
+     is located as a whole, but S and O are not *)
+  let same_loc_as_enclosing ~enclosing (l : Loc.t) =
+    match enclosing with
+    | Some (p : Loc.t) -> Int.equal p.Loc.bp l.Loc.bp && Int.equal p.Loc.ep l.Loc.ep
+    | None -> false in
 
   let rec lookup_bound ~loc ~coqloc name state =
     let { env; bound; section } = get_glob_env state in
@@ -385,7 +414,17 @@ let gterm2lpast ~pattern ~language state glob =
     let v = A.Term.mkBound ~loc ~language @@ name_of_id @@ Context.binder_name name in
     in_elpiast_def ~loc ~v (Context.map_annot (fun x -> Name.Name x) name) ~ty ~bo
 
-  and gterm2lp state ({ CAst.loc; v } as x) : A.Term.t =
+  and gterm2lp ~enclosing state x : A.Term.t =
+    match x.CAst.loc with
+    | Some coqloc when located && not (is_not_user_written x) && not (same_loc_as_enclosing ~enclosing coqloc) ->
+        let t = gterm2lp_node ~enclosing:(Some coqloc) state x in
+        let loc = Rocq_elpi_utils.of_coq_loc coqloc in
+        in_elpiast_located ~loc t loc
+    | _ -> gterm2lp_node ~enclosing state x
+
+  and gterm2lp_node ~enclosing state ({ CAst.loc; v } as x) : A.Term.t =
+  (* the subterms have the same enclosing loc *)
+  let gterm2lp = gterm2lp ~enclosing in
   debug Pp.(fun () ->
       str"gterm2lp:" ++ str " term=" ++Printer.pr_glob_constr_env (get_glob_env state).env (get_sigma state) x);
   let coqloc = Option.default dummy_loc loc in
@@ -658,7 +697,7 @@ let gterm2lpast ~pattern ~language state glob =
       let data = Array.map econstr_of_literal elts in
       in_elpiast_primitive ~loc (Parray (data, dflt, classify_primitive_value sigma dflt))
   in
-    gterm2lp state glob
+    gterm2lp ~enclosing:None state glob
 
 let lconstr_eoi = Procq.eoi_entry Procq.Constr.lconstr
 
