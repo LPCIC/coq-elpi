@@ -125,6 +125,7 @@ in
       odd-order.job = false;  # needs Rocq 9.2
       stdpp.job = false;  # needs Rocq 9.2
       iris.job = false;  # needs Rocq 9.2
+      VSTlib.job = false; # broken
     };
 
     "rocq-9.2".rocqPackages = common-bundles // {
