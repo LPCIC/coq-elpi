@@ -269,6 +269,10 @@ Module SetNested.
   Redirect "tmp" Check pr_R : pr -> pr -> Type.
 End SetNested.
 
+(* used by the types of the coverage *)
+Elpi derive.param2 bool.
+Elpi derive.param2 is_true.
+
 Module Coverage.
 Import test_derive_corelib.Coverage.
 
@@ -303,12 +307,12 @@ Elpi derive.param2 pa_record.
 Elpi derive.param2 pr_record.
 Elpi derive.param2 dep_record.
 Elpi derive.param2 enum.
-Fail Elpi derive.param2 is_zero.
-Fail Elpi derive.param2 sigma_bool.
-Fail Elpi derive.param2 sigma_bool2.
-Fail Elpi derive.param2 is_leq.
-Fail Elpi derive.param2 ord.
-Fail Elpi derive.param2 ord2.
-Fail Elpi derive.param2 val.
+Elpi derive.param2 is_zero.
+Elpi derive.param2 sigma_bool.
+Elpi derive.param2 sigma_bool2.
+Elpi derive.param2 is_leq.
+Elpi derive.param2 ord.
+Elpi derive.param2 ord2.
+Elpi derive.param2 val.
 Elpi derive.param2 alias.
 End Coverage.
