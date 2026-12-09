@@ -295,9 +295,9 @@ Fail Elpi derive.param2 zeta.
 Elpi derive.param2 beta.
 Elpi derive.param2 iota.
 Elpi derive.param2 large.
-Fail Elpi derive.param2 prim_int.
-Fail Elpi derive.param2 prim_float.
-Fail Elpi derive.param2 prim_string.
+Elpi derive.param2 prim_int.
+Elpi derive.param2 prim_float.
+Elpi derive.param2 prim_string.
 Elpi derive.param2 fo_record.
 Elpi derive.param2 pa_record.
 Elpi derive.param2 pr_record.

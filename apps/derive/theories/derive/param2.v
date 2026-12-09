@@ -16,6 +16,18 @@ Class param {X : Type} {XR : X -> X -> Type} (x : X) (xR : XR x x) := Param {}.
 
 Register store_param as param2.store_param.
 
+From Corelib Require Import PrimInt63 PrimFloat.
+From elpi.apps.derive Require Import PrimStringEqb.
+
+Inductive uint63_R : PrimInt63.int -> PrimInt63.int -> Type := uint63_R_refl (i : PrimInt63.int) : uint63_R i i.
+Register uint63_R as elpi.derive.uint63_R.
+
+Inductive float64_R : PrimFloat.float -> PrimFloat.float -> Type := float64_R_refl (f : PrimFloat.float) : float64_R f f.
+Register float64_R as elpi.derive.float64_R.
+
+Inductive pstring_R : PrimString.string -> PrimString.string -> Type := pstring_R_refl (s : PrimString.string) : pstring_R s s.
+Register pstring_R as elpi.derive.pstring_R.
+
 (* Links a term (constant, inductive type, inductive constructor, record type,
    projection) with its parametricity translation *)
 Elpi Db derive.param2.db lp:{{ accumulate "elpi.apps.derive.elpi/param2.db". }}.
@@ -38,6 +50,14 @@ Elpi Db derive.param2.db lp:{{ accumulate "elpi.apps.derive.elpi/param2.db". }}.
     paramR T U TR :-
       coq.env.global GRT T,
       dispatch-gref GRT U TR, !.
+
+    param {{ lib:num.int63.type }} {{ lib:num.int63.type }} {{ lib:elpi.derive.uint63_R }} :- !.
+    param {{ lib:num.float.type }} {{ lib:num.float.type }} {{ lib:elpi.derive.float64_R }} :- !.
+    param {{ lib:elpi.pstring }} {{ lib:elpi.pstring }} {{ lib:elpi.derive.pstring_R }} :- !.
+
+    paramR {{ lib:num.int63.type }} {{ lib:num.int63.type }} {{ lib:elpi.derive.uint63_R }} :- !.
+    paramR {{ lib:num.float.type }} {{ lib:num.float.type }} {{ lib:elpi.derive.float64_R }} :- !.
+    paramR {{ lib:elpi.pstring }} {{ lib:elpi.pstring }} {{ lib:elpi.derive.pstring_R }} :- !.
 
     :name "param:fail"
     param X _ _ :-
