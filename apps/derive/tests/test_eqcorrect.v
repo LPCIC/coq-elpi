@@ -70,7 +70,7 @@ Redirect "tmp" Check zeta_eq_correct : forall A f, correct (zeta A) (is_zeta A (
 Redirect "tmp" Check beta_eq_correct : forall A f, correct (beta A) (is_beta A (eq_axiom_at A f)) (beta_eq A f).
 Fail Check iota_eq_correct.
 (* Check large_eq_correct : correct large is_large large_eq. *)
-Redirect "tmp" Check prim_int_eq_correct.
+Redirect "tmp" Check prim_int_eq_correct : correct prim_int is_prim_int prim_int_eq.
 Fail Check prim_float_eq_correct.
 Redirect "tmp" Check fo_record_eq_correct : correct fo_record is_fo_record fo_record_eq.
 Redirect "tmp" Check pa_record_eq_correct : forall A f, correct (pa_record A) (is_pa_record A (eq_axiom_at A f)) (pa_record_eq A f).

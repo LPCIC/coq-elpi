@@ -76,11 +76,11 @@ Redirect "tmp" Check beta_is_Redex : forall A, beta A -> bool.
 
 Redirect "tmp" Check iota_is_Why : iota -> bool.
 
-Redirect "tmp" Check large_is_K1.
-Redirect "tmp" Check large_is_K2.
+Redirect "tmp" Check large_is_K1 : large -> bool.
+Redirect "tmp" Check large_is_K2 : large -> bool.
 
-Redirect "tmp" Check prim_int_is_PI.
-Redirect "tmp" Check prim_float_is_PF.
+Redirect "tmp" Check prim_int_is_PI : prim_int -> bool.
+Redirect "tmp" Check prim_float_is_PF : prim_float -> bool.
 
 Redirect "tmp" Check fo_record_is_Build_fo_record : fo_record -> bool.
 Redirect "tmp" Check pa_record_is_Build_pa_record : forall A, pa_record A -> bool.

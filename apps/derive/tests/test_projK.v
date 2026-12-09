@@ -73,20 +73,20 @@ Redirect "tmp" Check projWhy2 : forall n : peano, match n return Type with
                     | Zero => peano
                     | Succ _ => unit
                     end -> iota -> { i : peano & match i with Zero => peano | Succ _ => unit end }.
-Redirect "tmp" Check projPI1.
-Redirect "tmp" Check projPF1.
+Redirect "tmp" Check projPI1 : PrimInt63.int -> prim_int -> PrimInt63.int.
+Redirect "tmp" Check projPF1 : PrimFloat.float -> prim_float -> PrimFloat.float.
 
 Redirect "tmp" Check projBuild_fo_record1 : peano -> unit -> fo_record -> peano.
 Redirect "tmp" Check projBuild_fo_record2 : peano -> unit -> fo_record -> unit.
 Redirect "tmp" Check projBuild_pa_record2 : forall A, peano -> A -> pa_record A -> A.
 Redirect "tmp" Check projBuild_pr_record2 : forall A, peano -> A -> pr_record A -> A.
 
-Redirect "tmp" Check projmSucc1.
-Redirect "tmp" Check mpeano'_projmSucc'1.
-Redirect "tmp" Check projmSome1.
-Redirect "tmp" Check moption'_projmSome'1.
-Redirect "tmp" Check mforest_projmTree1.
-Redirect "tmp" Check mforest_projmTree2.
+Redirect "tmp" Check projmSucc1 : mpeano' -> mpeano -> mpeano'.
+Redirect "tmp" Check mpeano'_projmSucc'1 : mpeano -> mpeano' -> mpeano.
+Redirect "tmp" Check projmSome1 : forall A : Type, A -> moption A -> A.
+Redirect "tmp" Check moption'_projmSome'1 : forall A : Type, A -> moption' A -> A.
+Redirect "tmp" Check mforest_projmTree1 : forall A : Type, mtree A -> mforest A -> mforest A -> mtree A.
+Redirect "tmp" Check mforest_projmTree2 : forall A : Type, mtree A -> mforest A -> mforest A -> mforest A.
 
 
 Set Universe Polymorphism.
@@ -112,9 +112,9 @@ Module ProjKStandaloneFirst.
 
   Elpi derive.projK tree.
 
-  Redirect "tmp" Check projnode1.
-  Redirect "tmp" Check forest_projcons1.
-  Redirect "tmp" Check forest_projcons2.
+  Redirect "tmp" Check projnode1 : forest -> tree -> forest.
+  Redirect "tmp" Check forest_projcons1 : tree -> forest -> forest -> tree.
+  Redirect "tmp" Check forest_projcons2 : tree -> forest -> forest -> forest.
   Redirect "tmp" Elpi Query derive.projK lp:{{
     coq.locate "node" (indc N),
     coq.locate "cons" (indc C),
@@ -129,9 +129,9 @@ Module ProjKStandaloneSecond.
 
   Elpi derive.projK forest.
 
-  Redirect "tmp" Check tree_projnode1.
-  Redirect "tmp" Check projcons1.
-  Redirect "tmp" Check projcons2.
+  Redirect "tmp" Check tree_projnode1 : forest -> tree -> forest.
+  Redirect "tmp" Check projcons1 : tree -> forest -> forest -> tree.
+  Redirect "tmp" Check projcons2 : tree -> forest -> forest -> forest.
 End ProjKStandaloneSecond.
 
 Module ProjKComputation.

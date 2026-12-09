@@ -9,7 +9,7 @@ Module example1.
   Eval compute in peano_eqb Zero (Succ Zero).
   (* = false : bool *)
 
-  Check peano_eqb_OK.
+  Check peano_eqb_OK : forall x1 x2 : peano, reflect (x1 = x2) (peano_eqb x1 x2).
   (* peano_eqb_OK : forall x1 x2 : peano, reflect (x1 = x2) (eqb x1 x2) *)
 End example1.
 
@@ -26,7 +26,7 @@ Module example2.
   Eval compute in peano.eqb Zero (Succ Zero).
   (* = false : bool *)
 
-  Check peano.eqb_OK.
+  Check peano.eqb_OK : forall x1 x2 : peano, reflect (x1 = x2) (peano.eqb x1 x2).
   (* peano.eqb_OK : forall x1 x2 : peano, reflect (x1 = x2) (eqb x1 x2) *)
 End example2.
 
@@ -43,7 +43,7 @@ Module example3.
   Eval compute in Peano.eqb Zero (Succ Zero).
   (* = false : bool *)
 
-  Check Peano.eqb_OK.
+  Check Peano.eqb_OK : forall x1 x2 : peano, reflect (x1 = x2) (Peano.eqb x1 x2).
   (* Peano.eqb_OK : forall x1 x2 : peano, reflect (x1 = x2) (eqb x1 x2) *)
 End example3.
 
@@ -62,7 +62,7 @@ Module example4.
   Eval compute in Peano.Peano_eqb Zero (Succ Zero).
   (* = false : bool *)
 
-  Check Peano.Peano_eqb_OK.
+  Check Peano.Peano_eqb_OK : forall x1 x2 : peano, reflect (x1 = x2) (Peano.Peano_eqb x1 x2).
   (* Peano.Peano_eqb_OK : forall x1 x2 : peano, reflect (x1 = x2) (eqb x1 x2) *)
 End example4.
 
@@ -76,7 +76,7 @@ Module example5.
   Eval compute in eqb Zero (Succ Zero).
   (* = false : bool *)
 
-  Check eqb_OK.
+  Check eqb_OK : forall x1 x2 : peano, reflect (x1 = x2) (eqb x1 x2).
   (* eqb_OK : forall x1 x2 : peano, reflect (x1 = x2) (eqb x1 x2) *)
 End example5.
 
@@ -92,7 +92,7 @@ Module example6.
   Eval compute in Peano.eqb Peano.Zero (Peano.Succ Peano.Zero).
   (* = false : bool *)
 
-  Check Peano.eqb_OK.
+  Check Peano.eqb_OK : forall x1 x2 : Peano.peano, reflect (x1 = x2) (Peano.eqb x1 x2).
   (* Peano.eqb_OK : forall x1 x2 : peano, reflect (x1 = x2) (eqb x1 x2) *)
 End example6.
 

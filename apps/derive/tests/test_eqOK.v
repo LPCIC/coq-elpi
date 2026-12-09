@@ -69,7 +69,7 @@ Redirect "tmp" Check zeta_eq_OK : forall A f, ok A f -> ok (zeta A) (zeta_eq A f
 Redirect "tmp" Check beta_eq_OK : forall A f, ok A f -> ok (beta A) (beta_eq A f).
 Fail Check iota_eq_OK.
 (* Check large_eq_OK : ok large large_eq. *)
-Redirect "tmp" Check prim_int_eq_OK.
+Redirect "tmp" Check prim_int_eq_OK : ok prim_int prim_int_eq.
 Fail Check prim_float_eq_OK.
 
 Redirect "tmp" Check fo_record_eq_OK : ok fo_record fo_record_eq.

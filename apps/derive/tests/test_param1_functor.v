@@ -92,8 +92,8 @@ Module FunctorStandaloneFirst.
   Elpi derive.param1 ptree.
   Elpi derive.param1.functor is_ptree.
 
-  Redirect "tmp" Check is_ptree_functor.
-  Redirect "tmp" Check is_pforest_functor.
+  Redirect "tmp" Check is_ptree_functor : func1 is_ptree.
+  Redirect "tmp" Check is_pforest_functor : func1 is_pforest.
 End FunctorStandaloneFirst.
 
 Module FunctorStandaloneSecond.
@@ -103,8 +103,8 @@ Module FunctorStandaloneSecond.
   Elpi derive.param1 ptree.
   Elpi derive.param1.functor is_pforest.
 
-  Redirect "tmp" Check is_ptree_functor.
-  Redirect "tmp" Check is_pforest_functor.
+  Redirect "tmp" Check is_ptree_functor : func1 is_ptree.
+  Redirect "tmp" Check is_pforest_functor : func1 is_pforest.
 End FunctorStandaloneSecond.
 
 Module FunctorIndexedPositive.
@@ -116,8 +116,8 @@ Module FunctorIndexedPositive.
   Elpi derive.param1 iforest.
   Elpi derive.param1.functor is_iforest.
 
-  Redirect "tmp" Check is_itree_functor.
-  Redirect "tmp" Check is_iforest_functor.
+  Redirect "tmp" Check is_itree_functor : forall (a : Type) (pa pb : a -> Type), (forall x : a, pa x -> pb x) -> forall (x : nat) (x0 : is_nat x) (x1 : itree a x), is_itree a pa x x0 x1 -> is_itree a pb x x0 x1.
+  Redirect "tmp" Check is_iforest_functor : forall (a : Type) (pa pb : a -> Type), (forall x : a, pa x -> pb x) -> forall (x : nat) (x0 : is_nat x) (x1 : iforest a x), is_iforest a pa x x0 x1 -> is_iforest a pb x x0 x1.
 End FunctorIndexedPositive.
 
 (* the translation of a coinductive type is coinductive: no fixpoint on it *)
