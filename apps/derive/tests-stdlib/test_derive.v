@@ -44,8 +44,8 @@ Redirect "tmp" Check nat_fields : forall (n:nat), nat_fields_t (nat_tag n).
 Redirect "tmp" Check nat_construct : forall (p: Numbers.BinNums.positive),  nat_fields_t p -> option nat.
 Redirect "tmp" Check nat_constructP : forall (n:nat), nat_construct (nat_tag n) (nat_fields n) = Some n.
 Redirect "tmp" Check nat_eqb : nat -> nat -> bool.
-Redirect "tmp" Check nat_eqb_correct.
-Redirect "tmp" Check nat_eqb_refl.
+Redirect "tmp" Check nat_eqb_correct : forall x : nat, eqb_correct_on nat_eqb x.
+Redirect "tmp" Check nat_eqb_refl : forall x : nat, eqb_refl_on nat_eqb x.
 (* ---------------------------------------------------- *)
 
 Elpi derive.param1 andb.
@@ -63,8 +63,8 @@ Redirect "tmp" Check list_fields : forall (A:Type) (l:list A), list_fields_t A (
 Redirect "tmp" Check list_construct : forall (A:Type) (p: Numbers.BinNums.positive),  list_fields_t A p -> option (list A).
 Redirect "tmp" Check list_constructP : forall (A:Type) (l:list A), list_construct A (list_tag A l) (list_fields A l) = Some l.
 Redirect "tmp" Check list_eqb : forall A, (A -> A -> bool) -> list A -> list A -> bool.
-Redirect "tmp" Check list_eqb_correct.
-Redirect "tmp" Check list_eqb_refl.
+Redirect "tmp" Check list_eqb_correct : forall (a : Type) (eqA : a -> a -> bool), eqb_correct eqA -> forall x : list a, eqb_correct_on (list_eqb a eqA) x.
+Redirect "tmp" Check list_eqb_refl : forall (a : Type) (eqA : a -> a -> bool), eqb_reflexive eqA -> forall x : list a, eqb_refl_on (list_eqb a eqA) x.
 (* ---------------------------------------------------- *)
 
 From Stdlib Require Vector.
@@ -169,7 +169,7 @@ Inductive wimpls {A} `{rtree A} := Kwi (x:A) (y : x = x) : wimpls | Kwa.
 End derive_container.
 About wimpls.wimpls.
 About wimpls.Kwi.
-Redirect "tmp" Check Kwi _ (refl_equal 3).
+Redirect "tmp" Check Kwi _ (refl_equal 3) : wimpls.
 
 Section TestRegister.
 Variable T : Type.
@@ -194,7 +194,7 @@ Module TestAlias.
 Definition nat' := nat.
 #[only(eqb_alias)] derive nat'.
 
-Check nat'_eqb.
+Check nat'_eqb : nat' -> nat' -> bool.
 
 End TestAlias.
 

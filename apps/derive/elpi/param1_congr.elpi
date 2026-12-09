@@ -54,7 +54,15 @@ main-k Prefix Lno K KT Clause :- do! [
 ].
 
 func main gref, gref, string -> list (pred).
-main _ (indt GR) Prefix Clauses2 :-
+% the translation of a mutual block is a mutual block
+main T (indt IsT) Prefix C :- !,
+  coq.mutual.members IsT IsTS,
+  std.map IsTS (i\ main1 T (indt i) Prefix) CS,
+  std.flatten CS C.
+main T IsT Prefix C :- main1 T IsT Prefix C.
+
+func main1 gref, gref, string -> list (pred).
+main1 _ (indt GR) Prefix Clauses2 :-
   
   coq.env.indt GR _ Lno _ _ K KT,
   map2-filter K KT (main-k Prefix Lno) Clauses,
@@ -62,7 +70,7 @@ main _ (indt GR) Prefix Clauses2 :-
   forall Clauses2
     (x\ coq.elpi.accumulate _ "derive.param1.congr.db" (clause _ _ x)).
 
-main _ (const IsGR) _Prefix [param1-congr-done (const IsGR)].
+main1 _ (const IsGR) _Prefix [param1-congr-done (const IsGR)].
 
 }
 

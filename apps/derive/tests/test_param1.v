@@ -283,3 +283,26 @@ Module MutualMetaFirst.
     reali (global {{:gref forest}}) _
   }}.
 End MutualMetaFirst.
+
+(* the translation of a coinductive type is coinductive *)
+Module CoInductiveTranslation.
+  CoInductive stream := SCons (n : peano) (s : stream).
+  Elpi derive.param1 stream.
+  CoInductive sa := SA (n : peano) (b : sb) with sb := SB (a : sa).
+  Elpi derive.param1 sa.
+  Elpi Query derive.param1 lp:{{
+    std.forall ["is_stream", "is_sa", "is_sb"] (n\ sigma I\
+      coq.locate n (indt I), coq.env.indt I ff _ _ _ _ _)
+  }}.
+End CoInductiveTranslation.
+
+(* non uniform parameters of a mutual block are translated as indexes *)
+Module MutualNonUniform.
+  Unset Uniform Inductive Parameters.
+  Inductive na (A : Type) : Type := NA (b : nb (seq A)) | NE
+  with nb (A : Type) : Type := NB (a : na A).
+  Elpi derive.param1 na.
+
+  Redirect "tmp" Check is_NA : forall A PA b, is_nb (seq A) (is_seq A PA) b -> is_na A PA (NA A b).
+  Redirect "tmp" Check is_NB : forall A PA a, is_na A PA a -> is_nb A PA (NB A a).
+End MutualNonUniform.

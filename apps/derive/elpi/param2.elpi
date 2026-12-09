@@ -15,8 +15,19 @@ coq.subst-fun XS T TXS :- !, coq.mk-app T XS TXS.
 % this is outside the namespace since the predicate is also the db-one
 param (sort prop as P) P (fun `s` P x\ fun `s` P y\ prod `s1` x _\ prod `s2` y _\ P) :- !.
 param (sort _ as P) P
-  (fun `u` (sort (typ U)) x\ fun `v` (sort (typ V)) y\ prod `s1` x _\ prod `s2` y _\ P) :- !,
-  coq.univ.new U, coq.univ.new V.
+  (fun `u` (sort (typ U)) x\ fun `v` (sort (typ V)) y\ prod `s1` x _\ prod `s2` y _\ PR) :- !,
+  coq.univ.new U, coq.univ.new V,
+  derive.param2.relation-sort P PR.
+
+% The sort of the relations on the types of sort S: the relations on the types
+% in Set live in Type, since Set would be too small to contain the translation
+% of nested types (as in [Inductive t := K (l : list t)], t is in Set but
+% list_R is not)
+func derive.param2.relation-sort term -> term.
+derive.param2.relation-sort (sort (typ L)) (sort (typ W)) :- {{ Set }} = sort (typ L), !,
+  coq.univ.new W,
+  coq.sort.leq (typ L) (typ W).
+derive.param2.relation-sort S S.
 
 param (fun N T B) (fun N T1 B1)
       (fun N1 T x\ fun N2 T1 x1\ fun NR (TRsubst x x1) xR\ BR x x1 xR) :- !, do! [
@@ -284,7 +295,8 @@ param-indt-decl.aux I Suffix RevParams1 RevParams2
   (record Name Ty Kname Fields) FNameR
   (parameter C1 explicit Ty1 x \
     parameter C2 explicit Ty2 x'\
-      record FNameR Ty FKnameR (FieldsR x x')) :-
+      record FNameR TyR FKnameR (FieldsR x x')) :-
+  relation-sort Ty TyR,
   coq.env.global (indt I) HdTy,
   id12R Name C1 C2 _,
   coq.ensure-fresh-global-id {calc (Name ^ Suffix)} FNameR,
@@ -488,8 +500,117 @@ store-param-indc Suffix K KR :-
 % toplevel predicates %
 %%%%%%%%%%%%%%%%%%%%%%%
 
+namespace mutual {
+
+func rename-indc string, constructor -> pair constructor id.
+rename-indc Suffix GR (pr GR FNameR) :-
+  coq.gref->id (indc GR) Name,
+  NameR is Name ^ Suffix,
+  coq.ensure-fresh-global-id NameR FNameR.
+
+func param-indc constructor, term -> term.
+param-indc K T TRK :- !,
+  coq.arguments.name (indc K) LN,
+  rename T LN Tn,
+  param Tn _ TR,
+  coq.env.global (indc K) KT,
+  coq.subst-fun [KT, KT] TR TRK.
+
+data raw-spec.
+symb raw-spec : inductive -> id -> bool -> term -> list constructor -> list (pair constructor id) -> list term -> raw-spec.
+
+func build-raw-spec string, inductive -> raw-spec.
+build-raw-spec Suffix GR (raw-spec GR FNameR IsInd Ty KNames KNamesR KTypes) :-
+  coq.env.indt GR IsInd _ _ Ty KNames KTypes,
+  coq.gref->id (indt GR) ID,
+  NameR is ID ^ Suffix,
+  coq.ensure-fresh-global-id NameR FNameR,
+  map KNames (rename-indc Suffix) KNamesR.
+
+func translate-spec raw-spec, inductive -> coq.indt-spec.
+translate-spec (raw-spec GR FNameR IsInd Ty KNames KNamesR KTypes) NewGR
+    (coq.indt-spec NewGR FNameR IsInd TyOut KNamesR KTypesR) :-
+  Ind = global (indt GR),
+  param Ty _ TyR,
+  map2 KNames KTypes param-indc KTypesR,
+  coq.subst-fun [Ind,Ind] TyR TyOut0,
+  above-sort TyOut0 TyOut.
+
+% the translation lives in a universe above the one of the inductive, since
+% that universe may be too small for the relations on its parameters
+func above-sort term -> term.
+above-sort (prod N S T) (prod N S T1) :- !, pi x\ above-sort (T x) (T1 x).
+above-sort (sort (typ U)) (sort (typ W)) :- !,
+  coq.univ.new W,
+  coq.sort.leq (typ U) (typ W).
+above-sort X X.
+
+func gen string, list raw-spec, list raw-spec, list inductive -> list (pred).
+gen Suffix All [] Acc Clauses :- !,
+  rev Acc NewGRs,
+  declare Suffix All NewGRs Clauses.
+gen Suffix All [raw-spec GR _ _ _ _ _ _|Rest] Acc Clauses :-
+  pi newGR\ param (global (indt GR)) (global (indt GR)) (global (indt newGR)) =!=>
+    gen Suffix All Rest [newGR|Acc] Clauses.
+
+func store-indt list raw-spec, list inductive -> .
+store-indt [] [].
+store-indt [raw-spec GR FNameR _ _ _ _ _|Raws] [RealGR|RealGRs] :-
+  store-param FNameR (global (indt GR)) (global (indt GR)) (global (indt RealGR)),
+  store-indt Raws RealGRs.
+
+func stores string, list raw-spec, list inductive -> .
+stores _ [] [].
+stores Suffix [raw-spec _ _ _ _ KNames _ _|Raws] [RealGR|RealGRs] :-
+  coq.env.indt RealGR _ _ _ _ RealKNames _,
+  forall2 KNames RealKNames (store-param-indc Suffix),
+  stores Suffix Raws RealGRs.
+
+func clauses list raw-spec, list inductive -> list (pred).
+clauses [] [] [].
+clauses [raw-spec GR _ _ _ KNames _ _|Raws] [RealGR|RealGRs] Clauses :-
+  coq.env.indt RealGR _ _ _ _ RealKNames _,
+  map2 KNames RealKNames (a\b\r\ r = (param.gref (indc a) (indc a) (indc b) :- !)) CK,
+  This = [param-done (indt GR), (param.gref (indt GR) (indt GR) (indt RealGR) :- !)|CK],
+  clauses Raws RealGRs Rest,
+  std.append This Rest Clauses.
+
+func accumulate-clause (pred) ->.
+accumulate-clause (param-done _ as C) :- !,
+  coq.elpi.accumulate _ "derive.param2.db" (clause _ _ C).
+accumulate-clause C :-
+  coq.elpi.accumulate _ "derive.param2.db" (clause _ (before "param:fail") C).
+
+func declare string, list raw-spec, list inductive -> list (pred).
+declare Suffix Raws NewGRs Clauses :- std.do! [
+  map2 Raws NewGRs translate-spec Specs,
+  Raws = [raw-spec GR0 _ _ _ _ _ _|_],
+  coq.env.indt GR0 _ _ Luno _ _ _,
+  LnoR is 3 * Luno,
+  coq.build-mindt-decl Specs LnoR LnoR DeclR,
+  std.assert-ok! (coq.typecheck-indt-decl DeclR) "derive.param2 generates illtyped mutual inductive",
+  coq.env.add-indt DeclR RealGR,
+  coq.env.indt-block RealGR _ _ _ RealGRs _ _ _,
+  store-indt Raws RealGRs,
+  stores Suffix Raws RealGRs,
+  clauses Raws RealGRs Clauses,
+  forall Clauses accumulate-clause,
+].
+
+func main list inductive, string -> list (pred).
+main GRS Suffix Clauses :- std.do! [
+  map GRS (build-raw-spec Suffix) Raws,
+  gen Suffix Raws Raws [] Clauses
+].
+
+}
+
 :index (1)
 func dispatch gref, string -> list (pred).
+
+dispatch (indt GR) Suffix Clauses :- coq.mutual? GR, !,
+  coq.mutual.members GR GRS,
+  mutual.main GRS Suffix Clauses.
 
 dispatch ((const GR) as C) Suffix Clauses :- do! [
   % We need to check both projection and primitive-projection: a non-primitive

@@ -105,6 +105,18 @@ Module MapStandaloneSecond.
   Redirect "tmp" Check forest_map : forest -> forest.
 End MapStandaloneSecond.
 
+Module MapPrefixSecond.
+  From elpi.apps Require Import derive derive.map.
+
+  Import test_derive_corelib.Mutual.Tree.
+
+  #[only(map), prefix="custom_"] derive forest.
+
+  Redirect "tmp" Check tree_map : tree -> tree.
+  Redirect "tmp" Check custom_map : forest -> forest.
+  Fail Check forest_map.
+End MapPrefixSecond.
+
 Module MapParametrized.
 
   Import test_derive_corelib.Mutual.ParametrizedTree.

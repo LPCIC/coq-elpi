@@ -30,6 +30,13 @@
   the location of the message from their first argument, use
   `@located! (some Loc) ==> coq.error ...` instead
 
+### APPS:
+- derive.param1: the translation of a coinductive type is coinductive (it was
+  inductive), and derive.param1_functor rejects it
+- derive.param2: the relations on types in `Set` live in `Type`, so that the
+  translation of nested types (as `Inductive t := K (l : list t)`) is well
+  typed
+
 # [3.7.0] 22/11/2026
 
 Requires Elpi 4.1.0 and Rocq 9.0, 9.1, 9.2 and 9.3.

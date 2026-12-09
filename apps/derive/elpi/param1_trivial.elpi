@@ -65,69 +65,151 @@ func do-body list term, list term, list term, list term, term, term, term, list 
 do-body XS PS Trivs Old K _ _ _ _ R :- do-args XS PS Trivs Old K R.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-func body-params
-  int,   % number of params left
-  term,  % inductive type applied to parameters treated so far
-  term   % inductive type arity to process
-  -> term.
+% A non mutual inductive is a block of one member
+namespace mutual {
 
-body-params 0 IsT (prod _ T _\ sort _) R :- !, std.do! [
-  std.assert! (param1-inhab-db IsT W) "www",
-  R = {{ fun x : lp:T =>
-          lib:elpi.derive.contracts lp:T lp:IsT x (lp:W x)
-             ((fix IH (x : lp:T) (y : lp:IsT x) {struct y} :
-                lib:@elpi.eq (lp:IsT x) (lp:W x) y := lp:{{ {
+data spec.
+symb spec : inductive -> term -> term -> spec.
 
-          param1-trivial-db IsT {{ fun x : lp:T =>
-          lib:elpi.derive.contracts lp:T lp:IsT x (lp:W x) (IH x) }} =>
-        coq.build-match {{y}} {{lp:IsT x}} (oty IsT W) (body IsT W)
-      } }}
-  ) x) }},
-].
+func spec-of inductive -> spec.
+spec-of GRR (spec GRR (global (indt GRR)) Arity) :-
+  coq.env.indt GRR _ _ _ Arity _ _.
+
+func spec-apply-param term, term, spec -> spec.
+spec-apply-param A P (spec GRR IsT (prod _ _ F))
+    (spec GRR IsTAP ArityAP) :- !,
+  F A = prod _ _ G,
+  ArityAP = G P,
+  coq.mk-app IsT [A,P] IsTAP.
+spec-apply-param _ _ _ _ :- stop "derive.param1_trivial: mutual parameter mismatch".
+
+func fix-name spec -> name.
+fix-name (spec GRR _ _) N :-
+  coq.id->name {calc ({coq.gref->id (indt GRR)} ^ "_trivial_rec")} N.
+
+func eq-ty spec, term -> term.
+eq-ty (spec _ IsT (prod _ T _\ sort _)) W Ty :- !,
+  Ty = prod `x` T R1,
+  pi x\ sigma IsTx Wx\
+    coq.mk-app IsT [x] IsTx,
+    coq.mk-app W [x] Wx,
+    R1 x = prod `y` IsTx (y\ {{ lib:@elpi.eq lp:IsTx lp:Wx lp:y }}).
+eq-ty _ _ _ :- stop "derive.param1_trivial: indexed data types are not supported".
+
+func eq-body spec, term -> term.
+eq-body (spec _ IsT (prod _ T _\ sort _)) W (fun `x` T Bo1) :- !,
+  @pi-decl `x` T x\ sigma IsTx\
+    coq.mk-app IsT [x] IsTx,
+    Bo1 x = fun `y` IsTx (Bo2 x),
+    @pi-decl `y` IsTx y\ coq.build-match y IsTx (oty IsT W) (body IsT W) (Bo2 x y).
+eq-body _ _ _ :- stop "derive.param1_trivial: indexed data types are not supported".
+
+func db-clause spec, term, term -> (pred).
+db-clause (spec _ IsT (prod _ T _\ sort _)) W F
+  (param1-trivial-db IsT {{ fun x : lp:T => lib:elpi.derive.contracts lp:T lp:IsT x (lp:W x) (lp:F x) }}).
+
+func db-clauses list spec, list term, list term -> list (pred).
+db-clauses [] [] [] [].
+db-clauses [S|SS] [W|WS] [F|FS] [C|CS] :- db-clause S W F C, db-clauses SS WS FS CS.
+
+func mfix-aux list spec, list spec, list term, list term, list term -> mfix-block.
+mfix-aux All [] AllWs [] RevF (mfix-bo Bodies) :- !,
+  std.rev RevF Funs,
+  db-clauses All AllWs Funs Clauses,
+  Clauses =!=> std.map2 All AllWs eq-body Bodies.
+mfix-aux All [S|SS] AllWs [W|WS] RevF (mfix-ty N 1 Ty Rest) :-
+  fix-name S N,
+  eq-ty S W Ty,
+  @pi-decl N Ty f\ mfix-aux All SS AllWs WS [f|RevF] (Rest f).
+
+% a block of one member gives a fix
+func mk-fix list spec, list term, int -> term.
+mk-fix [S] [W] _ (fix N 1 Ty Bo) :- !,
+  fix-name S N,
+  eq-ty S W Ty,
+  @pi-decl N Ty f\ sigma C\ db-clause S W f C, C =!=> eq-body S W (Bo f).
+mk-fix Specs Ws Focus (mfix Focus 1 Block) :-
+  mfix-aux Specs Specs Ws Ws [] Block.
+
+func result spec, term, term -> term.
+result (spec _ IsT (prod _ T _\ sort _)) W EqFun R :- !,
+  R = {{ fun x : lp:T => lib:elpi.derive.contracts lp:T lp:IsT x (lp:W x) (lp:EqFun x) }}.
+result _ _ _ _ :- stop "derive.param1_trivial: indexed data types are not supported".
+
+func inhab-witness spec -> term.
+inhab-witness (spec _ IsT _) W :-
+  std.assert! (param1-inhab-db IsT W) "derive.param1_trivial: use derive.param1_inhab first".
 
 % param1 have the form : isT A (P : A -> Type) .. , so we process two
 % binders at a time and we assume (H : trivial P) for each A and P
-body-params N T (prod A TA a\ prod P (TP a) (F a)) R :- N > 0, coq.sort? TA, !,
+func params int, list spec, int -> term.
+params 0 Specs Focus R :- !,
+  std.map Specs inhab-witness Ws,
+  mk-fix Specs Ws Focus EqFun,
+  std.nth Focus Specs S,
+  std.nth Focus Ws W,
+  result S W EqFun R.
+params N ([spec _ _ (prod A TA a\ prod P (TP a) _)|_] as Specs) Focus R :- N > 0, coq.sort? TA, !,
   M is N - 2,
-  R = (fun A TA a\
-        fun P (TP a) p\
-         fun _ {{ lib:elpi.derive.trivial lp:a lp:p }} pf\ {
-    decl a A TA =>
-    decl p P (TP a) =>
-    decl pf `_` {{ lib:elpi.derive.trivial lp:a lp:p }} =>
-    (reali a p :- !) =>
-    param1-trivial-db p pf => % to prove (P x) use (H x)
-    param1-inhab-db p {{ lib:elpi.derive.trivial_full lp:a lp:p lp:pf }} => % to prove (P x) use (H x)
-      body-params M {coq.mk-app T [a,p]}
-        (F a p)}).
-body-params N T (prod A TA a\ prod P (TP a) (F a)) R :- N > 0, !,
+  R = (fun A TA a\ fun P (TP a) p\ fun _ {{ lib:elpi.derive.trivial lp:a lp:p }} pf\ Bo a p pf),
+  @pi-decl A TA a\ @pi-decl P (TP a) p\ @pi-decl _ {{ lib:elpi.derive.trivial lp:a lp:p }} pf\
+    sigma Specs1\
+      std.map Specs (spec-apply-param a p) Specs1,
+      param1-trivial-db p pf ==>
+      param1-inhab-db p {{ lib:elpi.derive.trivial_full lp:a lp:p lp:pf }} ==>
+      reali a p =!=>
+        params M Specs1 Focus (Bo a p pf).
+params N ([spec _ _ (prod A TA a\ prod P (TP a) _)|_] as Specs) Focus R :- N > 0, !,
   M is N - 2,
-  R = (fun A TA a\
-        fun P (TP a) p\ {
-    decl a A TA =>
-    decl p P (TP a) =>
-    (reali a p :- !) =>
-      body-params M {coq.mk-app T [a,p]} (F a p)}).
-
-body-params _ T _ _ :-
-  coq.say "derive.param1_trivial: wrong shape " {coq.term->string T}
+  R = (fun A TA a\ fun P (TP a) p\ Bo a p),
+  @pi-decl A TA a\ @pi-decl P (TP a) p\
+    sigma Specs1\
+      std.map Specs (spec-apply-param a p) Specs1,
+      reali a p =!=>
+        params M Specs1 Focus (Bo a p).
+params _ ([spec _ IsT _|_]) _ _ :-
+  M is "derive.param1_trivial: wrong shape " ^ {coq.term->string IsT} ^
             ". It does not look like a unary parametricity translation of an inductive with no indexes.",
-  fail.
+  stop M.
 
-func main gref, gref, string -> list (pred).
-main _ (indt GR) Suffix [Clause,param1-trivial-done (indt GR)] :- do! [
-  coq.env.indt GR _ Lno _ Arity _ _,
-  body-params Lno (global (indt GR)) Arity R,
-  % coq.say {coq.term->string R},
-  std.assert-ok! (coq.typecheck R RT) "derive.param1_trivial generates illtyped term",
-
-  Name is {coq.gref->id (indt GR)} ^ Suffix,
+func add-consts list spec, list spec, string, int, int -> list (pred).
+add-consts _ [] _ _ _ [].
+add-consts All [S|SS] Suffix Lno Focus [Clause,param1-trivial-done (indt GRR)|CS] :- std.do! [
+  S = spec GRR IsT _,
+  Name is {coq.gref->id (indt GRR)} ^ Suffix,
+  params Lno All Focus RSkel,
+  % typechecking is not enough to infer the return type of the matches on
+  % the proofs of trivial_uniq when the block has parameters
+  std.assert-ok! (coq.elaborate-skeleton RSkel RT R) "derive.param1_trivial generates illtyped term",
   coq.env.add-const Name R RT @transparent! Cst,
-  Clause  = (param1-trivial-db (global (indt GR)) (global (const Cst))),
+  Clause = (param1-trivial-db IsT (global (const Cst))),
   coq.elpi.accumulate _ "derive.param1.trivial.db" (clause _ _ Clause),
-  coq.elpi.accumulate _ "derive.param1.trivial.db" (clause _ _ (param1-trivial-done (indt GR))),
+  coq.elpi.accumulate _ "derive.param1.trivial.db" (clause _ _ (param1-trivial-done (indt GRR))),
+  Focus1 is Focus + 1,
+  add-consts All SS Suffix Lno Focus1 CS
 ].
-main (const _GR) (const IsGR) Suffix [Clause,param1-trivial-done (const IsGR)] :- do! [
+
+func main list inductive, string -> list (pred).
+main GRRS Suffix Clauses :- std.do! [
+  std.map GRRS spec-of Specs,
+  GRRS = [GRR|_],
+  coq.env.indt GRR Ind Lno Luno _ _ _,
+  assert! (Ind = tt) "derive.param1_trivial: Coinductive types are not supported",
+  assert! (Lno = Luno) "derive.param1_trivial: Non-uniform parameters not supported",
+  add-consts Specs Specs Suffix Lno 0 Clauses
+].
+
+}
+
+% the translation of a mutual block is a mutual block
+func main gref, gref, string -> list (pred).
+main _ (indt IsT) Suffix C :- !,
+  coq.mutual.members IsT IsTS,
+  mutual.main IsTS Suffix C.
+main T IsT Suffix C :- main1 T IsT Suffix C.
+
+func main1 gref, gref, string -> list (pred).
+main1 (const _GR) (const IsGR) Suffix [Clause,param1-trivial-done (const IsGR)] :- do! [
   coq.env.const IsGR (some IsT) _,
   Name is {coq.gref->id (const IsGR)} ^ Suffix,
 
