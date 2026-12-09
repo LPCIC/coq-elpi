@@ -32,7 +32,7 @@ all-tests: all-tests-no-plugins test-plugins
 
 test-core:
 	$(call dune,runtest) tests
-	$(call dune,build) tests
+	$(call dune,build) tests tests-async
 
 # Check for build reproducibility
 test-repro: test-core
