@@ -73,6 +73,10 @@ bo-k-args.aux K [A,PA|Args] [_,_|Types] {{ forall x px, lp:(Ty x px) }} R :-
 
 bo-k-args.aux R [] [] _ R.
 
+% mk-rec-clause Arity T1 T2 F: T1 has arity Arity, which is the one of a unary
+% parametricity translation (pairs of an index and its translation, then the
+% value), and F maps T1 to T2 for any index, the clause is
+%   pi x px ..\ param1-functor-db (T1 x px ..) (T2 x px ..) (F x px ..)
 func mk-rec-clause term, term, term, term -> (pred).
 mk-rec-clause (prod _ _ x\prod _ _ (P x)) T1 T2 F (pi x px\C x px) :- !,
   pi x px\ mk-rec-clause (P x px) {coq.mk-app T1 [x,px]} {coq.mk-app T2 [x,px]} {coq.mk-app F [x,px]} (C x px).
