@@ -8,8 +8,6 @@ shorten std.{fatal-error, fatal-error-w-data, debug-print}.
 fatal-error M :- !, stop M.
 
 :before "default-fatal-error-w-data"
-% if Data is an error message starting with a location, eg the one given to
-% assert-ok! by coq.elaborate-skeleton, the error is located there
 fatal-error-w-data Msg Data :- !,
   if (is_cdata Data "string")
      (coq.diagnostic->loc (error {std.unsafe-cast Data}) OL (error DataS),

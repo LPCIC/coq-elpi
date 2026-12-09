@@ -125,8 +125,6 @@ copy (uvar M L as X) W :- var X, !, map L copy L1, coq.mk-app-uvar M L1 W.
 % when used in CHR rules
 copy (uvar X L) (uvar X L1) :- !, map L copy L1.
 
-% [coq.strip-located T T1] T1 is T without the (located _ _) nodes, see
-% also #[arguments(raw(located))]
 func coq.strip-located term -> term.
 coq.strip-located T T1 :-
   (pi X L X1\ copy (located X L) X1 :- !, copy X X1) ==> copy T T1.

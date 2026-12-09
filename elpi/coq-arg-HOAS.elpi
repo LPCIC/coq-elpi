@@ -168,9 +168,5 @@ symb context-end  : context-decl.
 typeabbrev field-attributes (list field-attribute).
 
 macro @global!   :- get-option "coq:locality" "global".
-% [@located! OL ==> P] runs P with the messages (and errors) of coq.say,
-% coq.warn, coq.error... located at L if OL is (some L), and unlocated if OL
-% is none, as if this option was not given. Eg:
-%   coq.diagnostic->loc Diag OL Diag1, @located! OL ==> coq.error Diag1
 macro @located! OL :- get-option "coq:located" (OL : option loc).
 macro @local!    :- get-option "coq:locality" "local".

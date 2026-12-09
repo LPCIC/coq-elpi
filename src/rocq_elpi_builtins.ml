@@ -64,9 +64,8 @@ let string_of_pretype_error options e env sigma err =
     | None -> msg in
   string_of_ppcmds options msg
 
-(* Parses the location header of a message, as printed by Elpi's Ast.Loc.pp, eg
-     File "./foo.v", line 3, column 4, characters 30-33:
-   and returns the location and the rest of the message *)
+(* Parses the location header of a message, as printed by Elpi's Ast.Loc.pp.
+   This is a horrible HACK *)
 let loc_header_rex =
   Str.regexp "File \"\\([^\"]*\\)\", line \\([0-9]+\\), column \\([0-9]+\\), characters \\([0-9]+\\)-\\([0-9]+\\):\n?"
 
