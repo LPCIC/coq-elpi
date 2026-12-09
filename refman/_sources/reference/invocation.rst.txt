@@ -132,6 +132,60 @@ in particular type checking/inference is not performed. One can use the
 ``coq.typecheck`` or ``coq.elaborate-skeleton`` APIs to fill in implicit
 arguments and insert coercions on raw terms.
 
+The attribute ``#[arguments(raw(located))]`` passes arguments in raw format,
+like ``#[arguments(raw)]``, and also records where each subterm comes from:
+each subterm written by the user is wrapped in the term constructor
+``located : term -> loc -> term``. Implicit arguments and other holes that
+Rocq adds are not wrapped, nor are subterms that have the same location as
+their closest located ancestor: for example the number ``1`` is passed as
+``located (app [global S, global O]) Loc``, and in ``x + 1`` the head
+``Nat.add`` is not located since its location is the one of the whole
+notation. Locations are only available in raw format,
+elaborated arguments never carry them. Use ``loc.fields`` to inspect a
+location, for example to report an error at a precise subterm.
+
+.. code-block:: coq
+
+   #[arguments(raw(located))] Elpi Command show_locs.
+   Elpi Accumulate lp:{{
+     main [trm (located T L)] :- coq.say T "at" L.
+   }}.
+   Elpi show_locs (fun x : nat => x + 1).
+
+When a term is read back by Rocq, for example by ``coq.typecheck`` or
+``coq.env.add-const``, the ``located`` wrappers are dropped. The predicates
+of the Elpi library that inspect terms, like ``whd``,
+``coq.safe-dest-app`` or ``coq.typecheck-indt-decl``, see through them,
+while ``copy`` and ``fold-map`` keep them. ``coq.elaborate-skeleton`` and
+``coq.elaborate-ty-skeleton`` pass the locations to Rocq: an error message
+they return starts with the location of the faulty subterm, when Rocq gives
+one, in the format used by Elpi
+``File "...", line ..., column ..., characters ...-...:``.
+
+The ``coq.diagnostic->loc Diag OLoc Diag1`` API parses this header: ``OLoc``
+is ``some Loc`` and ``Diag1`` is the message without the header, or ``OLoc``
+is ``none``. The ``@located! OLoc`` option makes ``coq.say``, ``coq.warn``,
+``coq.error``, ``coq.ltac.fail`` and the other printing APIs report their
+message at ``Loc`` (``none`` means no location). Note that Rocq currently
+reports the errors raised by a tactic at the tactic call. For example:
+
+.. code-block:: elpi
+
+   coq.elaborate-skeleton T _ E Diag,
+   if (Diag = ok) (...)
+      (coq.diagnostic->loc Diag OLoc (error Msg),
+       @located! OLoc ==> coq.error "Ill typed argument:" Msg)
+
+Errors raised by ``std.assert-ok!`` (and in general by
+``std.fatal-error-w-data``) are located in the same way, so
+
+.. code-block:: elpi
+
+   std.assert-ok! (coq.elaborate-skeleton T _ E) "Ill typed argument"
+
+reports the error at the subterm of ``T`` that does not type check.
+``coq.strip-located T T1`` removes all the ``located`` wrappers from ``T``.
+
 Terms passed to Elpi tactics via tactic notations can be forced to be
 elaborated beforehand by declaring the parameters to be of type ``constr``
 or ``open_constr``. Arguments of type ``uconstr`` are passed raw.

@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Invocation of Elpi code &mdash; Rocq-Elpi 52ed6af documentation</title>
+  <title>Invocation of Elpi code &mdash; Rocq-Elpi 0de32bb documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=61ed4235" />
@@ -14,7 +14,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=7b26d215"></script>
+      <script src="../_static/documentation_options.js?v=e377b58f"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/js/theme.js"></script>
@@ -230,6 +230,52 @@ scope), but deep pattern matching or tactics in terms are not supported, and
 in particular type checking/inference is not performed. One can use the
 <code class="docutils literal notranslate"><span class="pre">coq.typecheck</span></code> or <code class="docutils literal notranslate"><span class="pre">coq.elaborate-skeleton</span></code> APIs to fill in implicit
 arguments and insert coercions on raw terms.</p>
+<p>The attribute <code class="docutils literal notranslate"><span class="pre">#[arguments(raw(located))]</span></code> passes arguments in raw format,
+like <code class="docutils literal notranslate"><span class="pre">#[arguments(raw)]</span></code>, and also records where each subterm comes from:
+each subterm written by the user is wrapped in the term constructor
+<code class="docutils literal notranslate"><span class="pre">located</span> <span class="pre">:</span> <span class="pre">term</span> <span class="pre">-&gt;</span> <span class="pre">loc</span> <span class="pre">-&gt;</span> <span class="pre">term</span></code>. Implicit arguments and other holes that
+Rocq adds are not wrapped, nor are subterms that have the same location as
+their closest located ancestor: for example the number <code class="docutils literal notranslate"><span class="pre">1</span></code> is passed as
+<code class="docutils literal notranslate"><span class="pre">located</span> <span class="pre">(app</span> <span class="pre">[global</span> <span class="pre">S,</span> <span class="pre">global</span> <span class="pre">O])</span> <span class="pre">Loc</span></code>, and in <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">+</span> <span class="pre">1</span></code> the head
+<code class="docutils literal notranslate"><span class="pre">Nat.add</span></code> is not located since its location is the one of the whole
+notation. Locations are only available in raw format,
+elaborated arguments never carry them. Use <code class="docutils literal notranslate"><span class="pre">loc.fields</span></code> to inspect a
+location, for example to report an error at a precise subterm.</p>
+<div class="highlight-coq notranslate"><div class="highlight"><pre><span></span><span class="o">#[</span><span class="n">arguments</span><span class="o">(</span><span class="n">raw</span><span class="o">(</span><span class="n">located</span><span class="o">))]</span> <span class="kn">Elpi</span> <span class="kn">Command</span> <span class="n">show_locs</span><span class="o">.</span>
+<span class="kn">Elpi</span> <span class="kn">Accumulate</span> <span class="si">lp:{{</span>
+<span class="w">  </span>main<span class="w"> </span><span class="k k-ElpiKeyword">[</span>trm<span class="w"> </span><span class="p">(</span>located<span class="w"> </span><span class="n n-ElpiVariable">T</span><span class="w"> </span><span class="n n-ElpiVariable">L</span><span class="p">)</span><span class="k k-ElpiKeyword">]</span><span class="w"> </span><span class="k k-ElpiKeyword">:-</span><span class="w"> </span>coq.say<span class="w"> </span><span class="n n-ElpiVariable">T</span><span class="w"> </span><span class="s2">&quot;at&quot;</span><span class="w"> </span><span class="n n-ElpiVariable">L</span><span class="o">.</span>
+<span class="si">}}</span><span class="o">.</span>
+<span class="kn">Elpi</span> <span class="n">show_locs</span> <span class="o">(</span><span class="k">fun</span> <span class="nv">x</span> <span class="o">:</span> <span class="n">nat</span> <span class="o">=&gt;</span> <span class="n">x</span> <span class="o">+</span> <span class="mi">1</span><span class="o">).</span>
+</pre></div>
+</div>
+<p>When a term is read back by Rocq, for example by <code class="docutils literal notranslate"><span class="pre">coq.typecheck</span></code> or
+<code class="docutils literal notranslate"><span class="pre">coq.env.add-const</span></code>, the <code class="docutils literal notranslate"><span class="pre">located</span></code> wrappers are dropped. The predicates
+of the Elpi library that inspect terms, like <code class="docutils literal notranslate"><span class="pre">whd</span></code>,
+<code class="docutils literal notranslate"><span class="pre">coq.safe-dest-app</span></code> or <code class="docutils literal notranslate"><span class="pre">coq.typecheck-indt-decl</span></code>, see through them,
+while <code class="docutils literal notranslate"><span class="pre">copy</span></code> and <code class="docutils literal notranslate"><span class="pre">fold-map</span></code> keep them. <code class="docutils literal notranslate"><span class="pre">coq.elaborate-skeleton</span></code> and
+<code class="docutils literal notranslate"><span class="pre">coq.elaborate-ty-skeleton</span></code> pass the locations to Rocq: an error message
+they return starts with the location of the faulty subterm, when Rocq gives
+one, in the format used by Elpi
+<code class="docutils literal notranslate"><span class="pre">File</span> <span class="pre">&quot;...&quot;,</span> <span class="pre">line</span> <span class="pre">...,</span> <span class="pre">column</span> <span class="pre">...,</span> <span class="pre">characters</span> <span class="pre">...-...:</span></code>.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">coq.diagnostic-&gt;loc</span> <span class="pre">Diag</span> <span class="pre">OLoc</span> <span class="pre">Diag1</span></code> API parses this header: <code class="docutils literal notranslate"><span class="pre">OLoc</span></code>
+is <code class="docutils literal notranslate"><span class="pre">some</span> <span class="pre">Loc</span></code> and <code class="docutils literal notranslate"><span class="pre">Diag1</span></code> is the message without the header, or <code class="docutils literal notranslate"><span class="pre">OLoc</span></code>
+is <code class="docutils literal notranslate"><span class="pre">none</span></code>. The <code class="docutils literal notranslate"><span class="pre">&#64;located!</span> <span class="pre">OLoc</span></code> option makes <code class="docutils literal notranslate"><span class="pre">coq.say</span></code>, <code class="docutils literal notranslate"><span class="pre">coq.warn</span></code>,
+<code class="docutils literal notranslate"><span class="pre">coq.error</span></code>, <code class="docutils literal notranslate"><span class="pre">coq.ltac.fail</span></code> and the other printing APIs report their
+message at <code class="docutils literal notranslate"><span class="pre">Loc</span></code> (<code class="docutils literal notranslate"><span class="pre">none</span></code> means no location). Note that Rocq currently
+reports the errors raised by a tactic at the tactic call. For example:</p>
+<div class="highlight-elpi notranslate"><div class="highlight"><pre><span></span>coq.elaborate-skeleton<span class="w"> </span><span class="n n-ElpiVariable">T</span><span class="w"> </span><span class="n n-ElpiVariable">_</span><span class="w"> </span><span class="n n-ElpiVariable">E</span><span class="w"> </span><span class="n n-ElpiVariable">Diag</span><span class="k k-ElpiKeyword">,</span>
+if<span class="w"> </span><span class="p">(</span><span class="n n-ElpiVariable">Diag</span><span class="w"> </span><span class="k k-ElpiKeyword">=</span><span class="w"> </span>ok<span class="p">)</span><span class="w"> </span><span class="p">(</span><span class="o">...</span><span class="p">)</span>
+<span class="w">   </span><span class="p">(</span>coq.diagnostic-&gt;loc<span class="w"> </span><span class="n n-ElpiVariable">Diag</span><span class="w"> </span><span class="n n-ElpiVariable">OLoc</span><span class="w"> </span><span class="p">(</span>error<span class="w"> </span><span class="n n-ElpiVariable">Msg</span><span class="p">)</span><span class="k k-ElpiKeyword">,</span>
+<span class="w">    </span><span class="k k-ElpiKeyword">@</span>located!<span class="w"> </span><span class="n n-ElpiVariable">OLoc</span><span class="w"> </span><span class="k k-ElpiKeyword">==&gt;</span><span class="w"> </span>coq.error<span class="w"> </span><span class="s2">&quot;Ill typed argument:&quot;</span><span class="w"> </span><span class="n n-ElpiVariable">Msg</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Errors raised by <code class="docutils literal notranslate"><span class="pre">std.assert-ok!</span></code> (and in general by
+<code class="docutils literal notranslate"><span class="pre">std.fatal-error-w-data</span></code>) are located in the same way, so</p>
+<div class="highlight-elpi notranslate"><div class="highlight"><pre><span></span>std.assert-ok!<span class="w"> </span><span class="p">(</span>coq.elaborate-skeleton<span class="w"> </span><span class="n n-ElpiVariable">T</span><span class="w"> </span><span class="n n-ElpiVariable">_</span><span class="w"> </span><span class="n n-ElpiVariable">E</span><span class="p">)</span><span class="w"> </span><span class="s2">&quot;Ill typed argument&quot;</span>
+</pre></div>
+</div>
+<p>reports the error at the subterm of <code class="docutils literal notranslate"><span class="pre">T</span></code> that does not type check.
+<code class="docutils literal notranslate"><span class="pre">coq.strip-located</span> <span class="pre">T</span> <span class="pre">T1</span></code> removes all the <code class="docutils literal notranslate"><span class="pre">located</span></code> wrappers from <code class="docutils literal notranslate"><span class="pre">T</span></code>.</p>
 <p>Terms passed to Elpi tactics via tactic notations can be forced to be
 elaborated beforehand by declaring the parameters to be of type <code class="docutils literal notranslate"><span class="pre">constr</span></code>
 or <code class="docutils literal notranslate"><span class="pre">open_constr</span></code>. Arguments of type <code class="docutils literal notranslate"><span class="pre">uconstr</span></code> are passed raw.</p>
