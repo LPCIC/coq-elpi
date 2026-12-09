@@ -11,8 +11,8 @@ Module Coverage.
 Elpi derive.lens_laws fo_record.
 Elpi derive.lens_laws pa_record.
 Elpi derive.lens_laws pr_record.
-Elpi derive.lens_laws dep_record.
-Elpi derive.lens_laws sigma_bool.
+Fail Elpi derive.lens_laws dep_record.
+Fail Elpi derive.lens_laws sigma_bool.
 End Coverage.
 
 Import Coverage.
@@ -52,7 +52,7 @@ Module LensLawsMutual.
 
   (* the laws are stated for the lenses derive.lens generated, and
      derive.lens does not support mutual inductives *)
-  Elpi derive.lens_laws tree.
+  Fail Elpi derive.lens_laws tree.
   Fail #[only(lens_laws)] derive tree.
 End LensLawsMutual.
 

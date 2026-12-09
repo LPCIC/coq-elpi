@@ -44,6 +44,8 @@
   typed
 - derive.param2: translation of the primitive types of integers, floats and
   strings
+- derive.lens_laws: fail on a type without lenses, instead of succeeding
+  without declaring anything
 
 # [3.7.0] 22/11/2026
 
