@@ -1,0 +1,28 @@
+(* coq.arguments.tc-trigger and coq.arguments.set-tc-trigger are no-ops before Rocq 9.4 *)
+From elpi Require Import elpi.
+
+Elpi Command tc_trigger.
+
+#[skip="9\.[0-3]$"] Class Carrier (A : Type) := { carrier : Type; witness : carrier }.
+#[skip="9\.[0-3]$"] Instance carrier_bool : Carrier bool := { carrier := nat; witness := 0 }.
+#[skip="9\.[0-3]$"] Definition k (A : Type) {C : Carrier A} (x : carrier) : unit := tt.
+#[skip="9\.[0-3]$"] 
+#[skip="9\.[0-3]$"] Elpi Query lp:{{ coq.arguments.tc-trigger {coq.locate "k"} none }}.
+#[skip="9\.[0-3]$"] Fail Check k bool ltac:(constructor).
+#[skip="9\.[0-3]$"] 
+#[skip="9\.[0-3]$"] Elpi Query lp:{{
+#[skip="9\.[0-3]$"]   coq.arguments.set-tc-trigger {coq.locate "k"} 2,
+#[skip="9\.[0-3]$"]   coq.arguments.tc-trigger {coq.locate "k"} (some 2)
+#[skip="9\.[0-3]$"] }}.
+#[skip="9\.[0-3]$"] About k.
+#[skip="9\.[0-3]$"] Check k bool ltac:(constructor).
+#[skip="9\.[0-3]$"] 
+#[skip="9\.[0-3]$"] Elpi Query lp:{{
+#[skip="9\.[0-3]$"]   coq.arguments.set-tc-trigger {coq.locate "k"} 0,
+#[skip="9\.[0-3]$"]   coq.arguments.tc-trigger {coq.locate "k"} none
+#[skip="9\.[0-3]$"] }}.
+#[skip="9\.[0-3]$"] Fail Check k bool ltac:(constructor).
+#[skip="9\.[0-3]$"] Fail Elpi Query lp:{{ coq.arguments.set-tc-trigger {coq.locate "k"} -1 }}.
+#[skip="9\.[0-3]$"] 
+#[skip="9\.[0-3]$"] Arguments k _ _ ? _.
+#[skip="9\.[0-3]$"] Elpi Query lp:{{ coq.arguments.tc-trigger {coq.locate "k"} (some 2) }}.

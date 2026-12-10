@@ -29,6 +29,9 @@
 - Breaking change: `coq.error`, `coq.warn` and `coq.warning` no longer take
   the location of the message from their first argument, use
   `@located! (some Loc) ==> coq.error ...` instead
+- New `coq.arguments.tc-trigger` and `coq.arguments.set-tc-trigger`
+  according to https://github.com/rocq-prover/rocq/pull/23000
+  (no-ops on Rocq < 9.4, which has no typeclass triggers)
 
 ### APPS:
 - derive.param1: the translation of a coinductive type is coinductive (it was

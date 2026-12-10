@@ -1526,6 +1526,16 @@ builtin func coq.arguments.set-simplification gref,
 % - @global! (default: false)
 builtin func coq.arguments.reset-simplification gref.
 
+% [coq.arguments.tc-trigger GR N] reads the typeclass trigger position (the
+% ? marker) (rocq > 9.3)
+builtin func coq.arguments.tc-trigger gref -> option int.
+
+% [coq.arguments.set-tc-trigger GR N] sets the typeclass trigger, 0 disables
+% it.
+% Supported attributes:
+% - @global! (default: false)
+builtin func coq.arguments.set-tc-trigger gref, int.
+
 % [coq.locate-abbreviation Name Abbreviation] locates an abbreviation.  It's
 % a fatal error if Name cannot be located.
 builtin func coq.locate-abbreviation id -> abbreviation.

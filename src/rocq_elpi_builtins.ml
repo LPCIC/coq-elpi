@@ -1914,6 +1914,41 @@ Supported attributes:
      | _ -> err Pp.(str "reset-simplification must be called on constant")))),
   DocAbove)]
 
+[%%if coq = "9.0" || coq = "9.1" || coq = "9.2" || coq = "9.3"]
+(* typeclass triggers do not exist before Rocq 9.4 *)
+let get_typeclass_trigger _env _gref = None
+let set_typeclass_trigger ~local:_ _gref _n = ()
+[%%else]
+let get_typeclass_trigger env gref =
+  Pretyping.get_typeclass_trigger env gref
+let set_typeclass_trigger ~local gref n =
+  ComArguments.set_typeclass_trigger ~section_local:local gref n
+[%%endif]
+
+let tc_trigger_builtins =
+  let open API.BuiltIn in
+  let open Pred in
+  let open Notation in
+  [MLCode(Pred("coq.arguments.tc-trigger",
+    In(gref,"GR",
+    Out(option int,"N",
+    Read (global, "reads the typeclass trigger position (the ? marker) (rocq > 9.3)"))),
+  (fun gref _ ~depth { env } _ _ -> !: (get_typeclass_trigger env gref))),
+  DocAbove);
+
+  MLCode(Pred("coq.arguments.set-tc-trigger",
+    In(gref,"GR",
+    In(int,"N",
+    Full(global,
+{|sets the typeclass trigger, 0 disables it.
+Supported attributes:
+- @global! (default: false)|}))),
+  (fun gref n ~depth { options } _ -> grab_global_env "coq.arguments.set-tc-trigger" (fun state ->
+     let local = options.local <> Some false in
+     set_typeclass_trigger ~local gref n;
+     Univ.ContextSet.empty, state, (), []))),
+  DocAbove)]
+
 [%%if coq = "9.0"]
 let declare_projections ind ~kind univs id flags implicits fields =
   Record.Internal.declare_projections ind ~kind univs id flags implicits fields
@@ -4138,7 +4173,7 @@ Supported attributes:
      | _ -> err Pp.(str "set-simplification must be called on constant")))),
   DocAbove)
 
-  ] @ compat_reset_simplification @ [
+  ] @ compat_reset_simplification @ tc_trigger_builtins @ [
 
   MLCode(Pred("coq.locate-abbreviation",
     In(id, "Name",
