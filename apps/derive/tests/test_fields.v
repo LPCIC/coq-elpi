@@ -1,4 +1,4 @@
-From elpi.apps Require Import derive.fields.
+From elpi.apps Require Import derive derive.fields.
 
 From elpi.apps.derive.tests Require Import test_derive_corelib test_eqType_ast test_tag.
 Import test_derive_corelib.Coverage test_eqType_ast.Coverage test_tag.Coverage.
@@ -161,4 +161,116 @@ Redirect "tmp" Check val_fields_t : Numbers.BinNums.positive -> Type.
 Redirect "tmp" Check val_fields : forall i : val, val_fields_t (val_tag i).
 Redirect "tmp" Check val_construct : forall (p: Numbers.BinNums.positive),  val_fields_t p -> Datatypes.option val.
 Redirect "tmp" Check val_constructP : forall (v:val), val_construct (val_tag v) (val_fields v) = Datatypes.Some v.
+
+Module FieldsStandaloneFirst.
+  From elpi.apps Require Import derive.fields.
+
+  Import test_derive_corelib.Mutual.NonRecursive.
+
+  Elpi derive.eqType.ast color.
+  Elpi derive.tag color.
+  Elpi derive.fields color.
+
+  Redirect "tmp" Check color_fields_t : positive -> Type.
+  Redirect "tmp" Check color_fields : forall (n:color), color_fields_t (color_tag n).
+  Redirect "tmp" Check color_construct : forall (p: positive), color_fields_t p -> Datatypes.option color.
+  Redirect "tmp" Check color_constructP : forall (n:color), color_construct (color_tag n) (color_fields n) = Datatypes.Some n.
+  Redirect "tmp" Check shape_fields_t : positive -> Type.
+  Redirect "tmp" Check shape_fields : forall (n:shape), shape_fields_t (shape_tag n).
+  Redirect "tmp" Check shape_construct : forall (p: positive), shape_fields_t p -> Datatypes.option shape.
+  Redirect "tmp" Check shape_constructP : forall (n:shape), shape_construct (shape_tag n) (shape_fields n) = Datatypes.Some n.
+  Redirect "tmp" Elpi Query derive.fields lp:{{
+    coq.locate "color" (indt C),
+    coq.locate "shape" (indt S),
+    fields-for C _ _ _ _,
+    fields-for S _ _ _ _
+  }}.
+End FieldsStandaloneFirst.
+
+Module FieldsStandaloneSecond.
+  From elpi.apps Require Import derive.fields.
+
+  Import test_derive_corelib.Mutual.NonRecursive.
+
+  Elpi derive.eqType.ast color.
+  Elpi derive.tag color.
+  Elpi derive.fields shape.
+
+  Redirect "tmp" Check color_fields_t : positive -> Type.
+  Redirect "tmp" Check color_fields : forall (n:color), color_fields_t (color_tag n).
+  Redirect "tmp" Check color_construct : forall (p: positive), color_fields_t p -> Datatypes.option color.
+  Redirect "tmp" Check color_constructP : forall (n:color), color_construct (color_tag n) (color_fields n) = Datatypes.Some n.
+  Redirect "tmp" Check shape_fields_t : positive -> Type.
+  Redirect "tmp" Check shape_fields : forall (n:shape), shape_fields_t (shape_tag n).
+  Redirect "tmp" Check shape_construct : forall (p: positive), shape_fields_t p -> Datatypes.option shape.
+  Redirect "tmp" Check shape_constructP : forall (n:shape), shape_construct (shape_tag n) (shape_fields n) = Datatypes.Some n.
+End FieldsStandaloneSecond.
+
+Module FieldsMetaFirst.
+  From elpi.apps Require Import derive.fields.
+
+  Import test_derive_corelib.Mutual.NonRecursive.
+
+  #[only(eqType_ast,tag,fields)] derive color.
+
+  Redirect "tmp" Check color_fields_t : positive -> Type.
+  Redirect "tmp" Check color_fields : forall (n:color), color_fields_t (color_tag n).
+  Redirect "tmp" Check color_construct : forall (p: positive), color_fields_t p -> Datatypes.option color.
+  Redirect "tmp" Check color_constructP : forall (n:color), color_construct (color_tag n) (color_fields n) = Datatypes.Some n.
+  Redirect "tmp" Check shape_fields_t : positive -> Type.
+  Redirect "tmp" Check shape_fields : forall (n:shape), shape_fields_t (shape_tag n).
+  Redirect "tmp" Check shape_construct : forall (p: positive), shape_fields_t p -> Datatypes.option shape.
+  Redirect "tmp" Check shape_constructP : forall (n:shape), shape_construct (shape_tag n) (shape_fields n) = Datatypes.Some n.
+End FieldsMetaFirst.
+
+Module FieldsMetaSecond.
+  From elpi.apps Require Import derive.fields.
+
+  Import test_derive_corelib.Mutual.NonRecursive.
+
+  #[only(eqType_ast,tag,fields)] derive shape.
+
+  Redirect "tmp" Check color_fields_t : positive -> Type.
+  Redirect "tmp" Check color_fields : forall (n:color), color_fields_t (color_tag n).
+  Redirect "tmp" Check color_construct : forall (p: positive), color_fields_t p -> Datatypes.option color.
+  Redirect "tmp" Check color_constructP : forall (n:color), color_construct (color_tag n) (color_fields n) = Datatypes.Some n.
+  Redirect "tmp" Check shape_fields_t : positive -> Type.
+  Redirect "tmp" Check shape_fields : forall (n:shape), shape_fields_t (shape_tag n).
+  Redirect "tmp" Check shape_construct : forall (p: positive), shape_fields_t p -> Datatypes.option shape.
+  Redirect "tmp" Check shape_constructP : forall (n:shape), shape_construct (shape_tag n) (shape_fields n) = Datatypes.Some n.
+End FieldsMetaSecond.
+
+Module FieldsPrefixSecond.
+  From elpi.apps Require Import derive.fields.
+
+  Import test_derive_corelib.Mutual.Tree.
+
+  #[only(eqType_ast,tag,fields), prefix="custom_"] derive forest.
+
+  Redirect "tmp" Check tree_fields_t : positive -> Type.
+  Redirect "tmp" Check tree_fields : forall (n:tree), tree_fields_t (tree_tag n).
+  Redirect "tmp" Check tree_construct : forall (p: positive), tree_fields_t p -> Datatypes.option tree.
+  Redirect "tmp" Check tree_constructP : forall (n:tree), tree_construct (tree_tag n) (tree_fields n) = Datatypes.Some n.
+  Redirect "tmp" Check custom_fields_t : positive -> Type.
+  Redirect "tmp" Check custom_fields : forall (n:forest), custom_fields_t (custom_tag n).
+  Redirect "tmp" Check custom_construct : forall (p: positive), custom_fields_t p -> Datatypes.option forest.
+  Redirect "tmp" Check custom_constructP : forall (n:forest), custom_construct (custom_tag n) (custom_fields n) = Datatypes.Some n.
+End FieldsPrefixSecond.
+
+Module FieldsParametrized.
+  From elpi.apps Require Import derive.fields.
+
+  Import test_derive_corelib.Mutual.ParametrizedTree.
+
+  #[only(eqType_ast,tag,fields)] derive pforest.
+
+  Redirect "tmp" Check ptree_fields_t : Type -> positive -> Type.
+  Redirect "tmp" Check ptree_fields : forall (A:Type) (l:ptree A), ptree_fields_t A (ptree_tag A l).
+  Redirect "tmp" Check ptree_construct : forall (A:Type) (p: positive), ptree_fields_t A p -> Datatypes.option (ptree A).
+  Redirect "tmp" Check ptree_constructP : forall (A:Type) (l:ptree A), ptree_construct A (ptree_tag A l) (ptree_fields A l) = Datatypes.Some l.
+  Redirect "tmp" Check pforest_fields_t : Type -> positive -> Type.
+  Redirect "tmp" Check pforest_fields : forall (A:Type) (l:pforest A), pforest_fields_t A (pforest_tag A l).
+  Redirect "tmp" Check pforest_construct : forall (A:Type) (p: positive), pforest_fields_t A p -> Datatypes.option (pforest A).
+  Redirect "tmp" Check pforest_constructP : forall (A:Type) (l:pforest A), pforest_construct A (pforest_tag A l) (pforest_fields A l) = Datatypes.Some l.
+End FieldsParametrized.
 

@@ -1,4 +1,4 @@
-From elpi.apps Require Import derive.bcongr.
+From elpi.apps Require Import derive derive.bcongr.
 
 From elpi.apps Require Import test_derive_corelib test_projK.
 
@@ -108,3 +108,93 @@ Redirect "tmp" Check enum_bcongr_E1 : reflect (E1 = E1) true.
 Redirect "tmp" Check enum_bcongr_E2 : reflect (E2 = E2) true.
 Redirect "tmp" Check enum_bcongr_E3 : reflect (E3 = E3) true.
 
+Module BcongrStandaloneFirst.
+  From elpi.apps Require Import derive.bcongr.
+
+  Import test_derive_corelib.Mutual.Tree.
+
+  Elpi derive.projK tree.
+  Elpi derive.bcongr tree.
+
+  Redirect "tmp" Check tree_bcongr_node : forall x y b, reflect (x = y) b -> reflect (node x = node y) b.
+  Redirect "tmp" Check forest_bcongr_empty : reflect (empty = empty) true.
+  Redirect "tmp" Check forest_bcongr_cons : forall x y b1, reflect (x = y) b1 -> forall xs ys b2, reflect (xs = ys) b2 -> reflect (cons x xs = cons y ys) (b1 && b2).
+  Redirect "tmp" Elpi Query derive.bcongr lp:{{
+    coq.locate "node" (indc N),
+    coq.locate "cons" (indc C),
+    bcongr-db N _,
+    bcongr-db C _
+  }}.
+End BcongrStandaloneFirst.
+
+Module BcongrStandaloneSecond.
+  From elpi.apps Require Import derive.bcongr.
+
+  Import test_derive_corelib.Mutual.Tree.
+
+  Elpi derive.projK tree.
+  Elpi derive.bcongr forest.
+
+  Redirect "tmp" Check tree_bcongr_node : forall x y b, reflect (x = y) b -> reflect (node x = node y) b.
+  Redirect "tmp" Check forest_bcongr_empty : reflect (empty = empty) true.
+  Redirect "tmp" Check forest_bcongr_cons : forall x y b1, reflect (x = y) b1 -> forall xs ys b2, reflect (xs = ys) b2 -> reflect (cons x xs = cons y ys) (b1 && b2).
+End BcongrStandaloneSecond.
+
+Module BcongrMetaFirst.
+  From elpi.apps Require Import derive.bcongr.
+
+  Import test_derive_corelib.Mutual.Tree.
+
+  #[only(projK,bcongr)] derive tree.
+
+  Redirect "tmp" Check tree_bcongr_node : forall x y b, reflect (x = y) b -> reflect (node x = node y) b.
+  Redirect "tmp" Check forest_bcongr_empty : reflect (empty = empty) true.
+  Redirect "tmp" Check forest_bcongr_cons : forall x y b1, reflect (x = y) b1 -> forall xs ys b2, reflect (xs = ys) b2 -> reflect (cons x xs = cons y ys) (b1 && b2).
+End BcongrMetaFirst.
+
+Module BcongrMetaSecond.
+  From elpi.apps Require Import derive.bcongr.
+
+  Import test_derive_corelib.Mutual.Tree.
+
+  #[only(projK,bcongr)] derive forest.
+
+  Redirect "tmp" Check tree_bcongr_node : forall x y b, reflect (x = y) b -> reflect (node x = node y) b.
+  Redirect "tmp" Check forest_bcongr_empty : reflect (empty = empty) true.
+  Redirect "tmp" Check forest_bcongr_cons : forall x y b1, reflect (x = y) b1 -> forall xs ys b2, reflect (xs = ys) b2 -> reflect (cons x xs = cons y ys) (b1 && b2).
+End BcongrMetaSecond.
+
+Module BcongrPrefixSecond.
+  From elpi.apps Require Import derive.bcongr.
+
+  Import test_derive_corelib.Mutual.Tree.
+
+  #[only(projK,bcongr), prefix="custom_"] derive forest.
+
+  Redirect "tmp" Check tree_bcongr_node : forall x y b, reflect (x = y) b -> reflect (node x = node y) b.
+  Redirect "tmp" Check custom_bcongr_empty : reflect (empty = empty) true.
+  Redirect "tmp" Check custom_bcongr_cons : forall x y b1, reflect (x = y) b1 -> forall xs ys b2, reflect (xs = ys) b2 -> reflect (cons x xs = cons y ys) (b1 && b2).
+End BcongrPrefixSecond.
+
+
+Module BcongrParametrized.
+  From elpi.apps Require Import derive.bcongr.
+
+  Import test_derive_corelib.Mutual.ParametrizedTree.
+
+  #[only(projK,bcongr)] derive pforest.
+
+  Redirect "tmp" Check ptree_bcongr_pnode : forall A x y b1, reflect (x = y) b1 -> forall xs ys b2, reflect (xs = ys) b2 -> reflect (pnode A x xs = pnode A y ys) (b1 && b2).
+  Redirect "tmp" Check pforest_bcongr_pempty : forall A, reflect (pempty A = pempty A) true.
+  Redirect "tmp" Check pforest_bcongr_pcons : forall A x y b1, reflect (x = y) b1 -> forall xs ys b2, reflect (xs = ys) b2 -> reflect (pcons A x xs = pcons A y ys) (b1 && b2).
+End BcongrParametrized.
+
+Module BcongrIndexed.
+  From elpi.apps Require Import derive.bcongr.
+
+  Import test_derive_corelib.Mutual.Indexed.
+
+  (* as for vect, indexes are not supported *)
+  Elpi derive.projK iforest.
+  Fail Elpi derive.bcongr iforest.
+End BcongrIndexed.
