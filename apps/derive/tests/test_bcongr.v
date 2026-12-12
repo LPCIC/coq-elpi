@@ -22,7 +22,7 @@ Fail Elpi derive.bcongr vect.
 Fail Elpi derive.bcongr dyn.
 Elpi derive.bcongr zeta.
 Elpi derive.bcongr beta.
-Fail Elpi derive.bcongr iota.
+Fail Elpi derive.bcongr iota. (* expected *)
 (*
 Elpi derive.bcongr large.
 *)

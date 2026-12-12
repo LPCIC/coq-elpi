@@ -51,6 +51,10 @@ test-apps:
 	$(call dune,build) $$(find apps -type d -name tests)
 .PHONY: test-apps
 
+derive-coverage:
+	python3 etc/derive_coverage.py
+.PHONY: derive-coverage
+
 test-plugins:
 	$(call dune,build) $$(find apps -type d -name tests-plugin)
 .PHONY: test-plugins

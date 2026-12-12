@@ -268,3 +268,51 @@ Module SetNested.
   Elpi derive.param2 pr.
   Redirect "tmp" Check pr_R : pr -> pr -> Type.
 End SetNested.
+
+(* used by the types of the coverage *)
+Elpi derive.param2 bool.
+Elpi derive.param2 is_true.
+
+Module Coverage.
+Import test_derive_corelib.Coverage.
+
+Elpi derive.param2 empty.
+Elpi derive.param2 mempty.
+Elpi derive.param2 unit.
+Elpi derive.param2 munit.
+Elpi derive.param2 peano.
+Elpi derive.param2 mpeano.
+Elpi derive.param2 option.
+Elpi derive.param2 moption.
+Elpi derive.param2 pair.
+Elpi derive.param2 seq.
+Elpi derive.param2 box_peano.
+Elpi derive.param2 rose.
+Elpi derive.param2 rose_p.
+Elpi derive.param2 rose_o.
+Elpi derive.param2 mtree.
+Elpi derive.param2 nest.
+Elpi derive.param2 w.
+Elpi derive.param2 vect.
+Elpi derive.param2 dyn.
+Fail Elpi derive.param2 zeta.
+Elpi derive.param2 beta.
+Elpi derive.param2 iota.
+Elpi derive.param2 large.
+Elpi derive.param2 prim_int.
+Elpi derive.param2 prim_float.
+Elpi derive.param2 prim_string.
+Elpi derive.param2 fo_record.
+Elpi derive.param2 pa_record.
+Elpi derive.param2 pr_record.
+Elpi derive.param2 dep_record.
+Elpi derive.param2 enum.
+Elpi derive.param2 is_zero.
+Elpi derive.param2 sigma_bool.
+Elpi derive.param2 sigma_bool2.
+Elpi derive.param2 is_leq.
+Elpi derive.param2 ord.
+Elpi derive.param2 ord2.
+Elpi derive.param2 val.
+Elpi derive.param2 alias.
+End Coverage.

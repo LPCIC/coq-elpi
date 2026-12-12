@@ -380,88 +380,6 @@ Check list_eq_OK :
   forall A f, (forall a, axiom A f a) -> (forall l, eq_axiom (list A) (list_eq A f) l).
 ```
 
-## Coverage
-
-This is the list of inductive types we use for testing, and the table with the result of each derivation (:sunny: = OK, :bug: = does not work but might, :cloud: = looks like this can't possible work)
-
-
-```coq
-Inductive empty := .
-Inductive unit := tt.
-Inductive peano := Zero | Succ (n : peano).
-Inductive option A := None | Some (_ : A).
-Inductive pair A B := Comma (a : A) (b : B).
-Inductive seq A := Nil | Cons (x : A) (xs : seq A).
-Inductive rose (A : Type) := Leaf | Node (sib : seq (rose A)).
-Inductive nest A := NilN | ConsN (x : A) (xs : nest (pair A A)).
-Fail Inductive bush A := BNil | BCons (x : A) (xs : bush (bush A)).
-Inductive w A := via (f : A -> w A).
-Inductive vect A : peano -> Type := VNil : vect A Zero | VCons (x : A) n (xs : vect A n) : vect A (Succ n).
-Inductive dyn := box (T : Type) (t : T).
-Inductive zeta Sender (Receiver := Sender) := Envelope (a : Sender) (ReplyTo := a) (c : Receiver).
-Inductive beta (A : (fun x : Type => x) Type) := Redex (a : (fun x : Type => x) A).
-Inductive iota := Why n (a : match n in peano return Type with Zero => peano | Succ _ => unit end).
-Inductive large := K1 (_ : unit) | K2 (_ : unit) (_ : unit) | ...
-Inductive prim_int := PI (i : Int63.int).
-Inductive prim_float := PF (f : PrimFloat.float).
-Record fo_record := { f1 : peano; f2 : unit; }.
-Record pa_record A := { f3 : peano; f4 : A; }.
-Record pr_record A := { pf3 : peano; pf4 : A; }. (* with primitive projections *)
-Record dep_record := { f5 : peano; f6 : vect unit f5; }.
-Variant enum := E1 | E2 | E3.
-```
-
-test       | eq      | param1  | map     | induction | isK     | projK   | bcongr  | eqK     | eqcorrect | eqOK    | lens_laws
------------|---------|---------|---------|-----------|---------|---------|---------|---------|-----------|---------|----------
-empty      | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :cloud:
-unit       | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :cloud:
-peano      | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :cloud:
-option     | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :cloud:
-pair       | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :cloud:
-seq        | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :cloud:
-rose       | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :cloud:
-nest       | :cloud: | :sunny: | :cloud: | :sunny:   | :sunny: | :sunny: | :sunny: | :bug:   | :bug:     | :bug:   | :cloud:
-w          | :cloud: | :sunny: | :bug:   | :sunny:   | :sunny: | :sunny: | :sunny: | :bug:   | :bug:     | :bug:   | :cloud:
-vect       | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :bug:   | :bug:   | :bug:     | :bug:   | :cloud:
-dyn        | :cloud: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :bug:   | :bug:   | :bug:     | :bug:   | :cloud:
-zeta       | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :cloud:
-beta       | :sunny: | :sunny: | :bug:   | :sunny:   | :sunny: | :sunny: | :sunny: | :sunny: | :bug:     | :sunny: | :cloud:
-iota       | :cloud: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :cloud: | :bug:   | :cloud:   | :cloud: | :cloud:
-large      | :sunny: | :sunny: | :bug:   | :sunny:   | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :cloud:
-prim_int   | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :cloud:
-prim_float | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny: | :sunny: | :cloud:   | :cloud: | :cloud:
-fo_record  | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny:
-pa_record  | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny:
-pr_record  | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny:
-dep_record | :bug:   | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :bug:   | :bug:   | :bug:     | :bug:   | :cloud:  
-enum       | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :cloud:
-
-
-test      | functor | inhab   | congr     | trivial |
-----------|---------|---------|-----------|---------|
-is_empty  | :sunny: | :sunny: | :sunny:   | :sunny: |
-is_unit   | :sunny: | :sunny: | :sunny:   | :sunny: |
-is_peano  | :sunny: | :sunny: | :sunny:   | :sunny: |
-is_option | :sunny: | :sunny: | :sunny:   | :sunny: |
-is_pair   | :sunny: | :sunny: | :sunny:   | :sunny: |
-is_seq    | :sunny: | :sunny: | :sunny:   | :sunny: |
-is_rose   | :sunny: | :sunny: | :sunny:   | :sunny: |
-is_nest   | :bug:   | :bug:   | :cloud:   | :cloud: |
-is_w      | :bug:   | :sunny: | :sunny:   | :bug:   |
-is_vect   | :sunny: | :bug:   | :cloud:   | :bug:   |
-is_dyn    | :sunny: | :cloud: | :cloud:   | :bug:   |
-is_zeta   | :sunny: | :sunny: | :sunny:   | :sunny: |
-is_beta   | :sunny: | :sunny: | :sunny:   | :sunny: |
-is_iota   | :sunny: | :bug:   | :cloud:   | :bug:   |
-is_large  | :sunny: | :sunny: | :bug:     | :bug:   |
-is_prim_int  | :sunny: | :sunny: | :sunny:   | :sunny: |
-is_is_prim_float| :sunny: | :sunny: | :sunny:   | :sunny: |
-is_fo_record | :sunny: | :sunny: | :sunny:   | :sunny: |
-is_pa_record | :sunny: | :sunny: | :sunny:   | :sunny: |
-is_pr_record | :sunny: | :sunny: | :sunny:   | :sunny: |
-is_dep_record| :sunny: | :bug:   | :sunny:   | :bug:   |
-is_enum      | :sunny: | :sunny: | :sunny:   | :sunny: |
-
 </p></details>
 
 <details><summary>experimental (click to expand)</summary><p>
@@ -495,6 +413,120 @@ Check is_list_to_is_list_inv :
 ```
 
 </p></details>
+
+## Coverage
+
+The table below gives the result of each derivation on the types we use for
+testing (the `Coverage` module of `tests/test_derive_corelib.v`, plus `eq` and
+`bool` from the standard library): :sunny: = OK, :bug: = does not work but
+might, :cloud: = looks like this can't possibly work, blank = not tested.
+The columns are grouped as `derive.std`, `derive.legacy` and
+`derive.experimental`, and the `param1_*` columns, except `param1`, are about
+`is_T`, the unary parametricity translation of `T`.
+
+The table is generated from the `Coverage` module of each
+`tests/test_<derivation>.v` by `make derive-coverage`: in there a failure that
+is expected is written `Fail Elpi derive.X T. (* expected *)`.
+
+<details><summary>types and table (click to expand)</summary><p>
+
+```coq
+Inductive empty := .
+Inductive mempty := with mempty' := .
+Inductive unit := tt.
+Inductive munit := mtt with munit' := mtt'.
+Inductive peano := Zero | Succ (n : peano).
+Inductive mpeano := mZero | mSucc (n : mpeano') with mpeano' := mZero' | mSucc' (n' : mpeano).
+Inductive option A := None | Some (_ : A).
+Inductive moption A := mNone | mSome (_ : A) with moption' A := mNone' | mSome' (_ : A).
+Inductive pair A B := Comma (a : A) (b : B).
+Inductive seq A := Nil | Cons (x : A) (xs : seq A).
+Inductive box_peano := Box (n : peano).
+Inductive rose (A : Type) := Leaf (a : A) | Node (sib : seq (rose A)).
+Inductive rose_p (A B : Type) := Leafp (p : pair A B) | Nodep (sib : pair (rose_p A B) (rose_p A B)).
+Inductive rose_o (A : Type) := Leafo (a : A) | Nodeo (x : pair (rose A) (rose A)) (sib : option (seq (rose A))).
+Inductive mtree (A : Type) := mLeaf (a : A) | mNode (_ : mforest A) with mforest (A : Type) := mEnd | mTree (_ : mtree A) (_ : mforest A).
+Inductive nest A := NilN | ConsN (x : A) (xs : nest (pair A A)).
+Fail Inductive bush A := BNil | BCons (x : A) (xs : bush (bush A)).
+Inductive w A := via (f : A -> w A).
+Inductive vect A : peano -> Type := VNil : vect A Zero | VCons (x : A) n (xs : vect A n) : vect A (Succ n).
+Inductive dyn := box (T : Type) (t : T).
+Inductive zeta Sender (Receiver := Sender) := Envelope (a : Sender) (ReplyTo := a) (c : Receiver).
+Inductive beta (A : (fun x : Type => x) Type) := Redex (a : (fun x : Type => x) A).
+Inductive iota := Why n (a : match n in peano return Type with Zero => peano | Succ _ => unit end).
+Inductive large := K1 (_ : unit) | K2 (_ : unit) (_ : unit) | ... (* 26 constructors *)
+Inductive prim_int := PI (i : PrimInt63.int).
+Inductive prim_float := PF (f : PrimFloat.float).
+Inductive prim_string := PS (s : PrimString.string).
+Record fo_record := { f1 : peano; f2 : unit; }.
+Record pa_record A := { f3 : peano; f4 : A; }.
+Record pr_record A := { pf3 : peano; pf4 : A; }. (* with primitive projections *)
+Record dep_record := { f5 : peano; f6 : vect unit f5; }.
+Variant enum := E1 | E2 | E3.
+Definition is_zero (n : peano) : bool := ...
+Record sigma_bool := { depn : peano; depeq : is_zero depn = true }.
+Record sigma_bool2 := { depn2 : peano; depeq2 : is_true (is_zero depn2) }.
+Fixpoint is_leq (n m : peano) : bool := ...
+Inductive ord (p : peano) := mkOrd (n : peano) (l : is_leq n p = true).
+Inductive ord2 (p : peano) := mkOrd2 (o1 o2 : ord p).
+Inductive val := V (p : peano) (o : ord p).
+Definition alias := seq peano.
+```
+
+<!-- coverage:begin (generated by make derive-coverage) -->
+| test        | map     | lens    | lens_laws | param1  | param1_congr | param1_inhab | param1_trivial | param1_functor | param2  | induction | tag     | fields  | eqType_ast | eqb     | eqbcorrect | eqbOK   | projK   | isK     | eq      | eqK     | bcongr  | eqcorrect | eqOK    | invert  | idx2inv |
+|-------------|---------|---------|-----------|---------|--------------|--------------|----------------|----------------|---------|-----------|---------|---------|------------|---------|------------|---------|---------|---------|---------|---------|---------|-----------|---------|---------|---------|
+| empty       | :sunny: |         |           | :sunny: | :sunny:      | :sunny:      | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny: |
+| mempty      | :sunny: |         |           | :sunny: | :sunny:      | :sunny:      | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :bug:   | :bug:   | :bug:   |
+| unit        | :sunny: |         |           | :sunny: | :sunny:      | :sunny:      | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny: |
+| munit       | :sunny: |         |           | :sunny: | :sunny:      | :sunny:      | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :bug:     | :bug:   | :bug:   | :bug:   |
+| peano       | :sunny: |         |           | :sunny: | :sunny:      | :sunny:      | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :bug:   |
+| mpeano      | :sunny: |         |           | :sunny: | :sunny:      | :sunny:      | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :bug:   | :bug:   | :sunny: | :bug:     | :bug:   | :bug:   | :bug:   |
+| option      | :sunny: |         |           | :sunny: | :sunny:      | :sunny:      | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny: |
+| moption     | :sunny: |         |           | :sunny: | :sunny:      | :sunny:      | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :bug:     | :bug:   | :bug:   | :bug:   |
+| pair        | :sunny: |         |           | :sunny: | :sunny:      | :sunny:      | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny: |
+| seq         | :sunny: |         |           | :sunny: | :sunny:      | :sunny:      | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :bug:   |
+| box_peano   | :sunny: |         |           | :sunny: | :sunny:      | :sunny:      | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny: |
+| rose        | :sunny: |         |           | :sunny: | :sunny:      | :sunny:      | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :bug:   |
+| rose_p      | :sunny: |         |           | :sunny: | :sunny:      | :sunny:      | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :bug:   |
+| rose_o      | :sunny: |         |           | :sunny: | :sunny:      | :sunny:      | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny: |
+| mtree       | :sunny: |         |           | :sunny: | :sunny:      | :sunny:      | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :bug:   | :bug:   | :sunny: | :bug:     | :bug:   | :bug:   | :bug:   |
+| nest        | :cloud: |         |           | :sunny: | :sunny:      | :bug:        | :cloud:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :bug:   | :bug:      | :bug:   | :bug:      | :bug:   | :sunny: | :sunny: | :cloud: | :bug:   | :sunny: | :bug:     | :bug:   | :sunny: | :bug:   |
+| w           | :bug:   |         |           | :sunny: | :sunny:      | :sunny:      | :bug:          | :bug:          | :sunny: | :sunny:   | :sunny: | :bug:   | :bug:      | :bug:   | :bug:      | :bug:   | :sunny: | :sunny: | :cloud: | :bug:   | :sunny: | :bug:     | :bug:   | :sunny: | :bug:   |
+| vect        | :sunny: |         |           | :sunny: | :sunny:      | :bug:        | :bug:          | :sunny:        | :sunny: | :sunny:   | :sunny: | :bug:   | :bug:      | :bug:   | :bug:      | :bug:   | :sunny: | :sunny: | :sunny: | :bug:   | :bug:   | :bug:     | :bug:   | :sunny: | :bug:   |
+| dyn         | :sunny: |         |           | :sunny: | :sunny:      | :bug:        | :bug:          | :sunny:        | :sunny: | :sunny:   | :sunny: | :bug:   | :bug:      | :bug:   | :bug:      | :bug:   | :sunny: | :sunny: | :cloud: | :bug:   | :bug:   | :bug:     | :bug:   | :sunny: | :sunny: |
+| zeta        | :sunny: |         |           | :sunny: | :sunny:      | :sunny:      | :sunny:        | :sunny:        | :bug:   | :sunny:   | :bug:   | :bug:   | :bug:      | :bug:   | :bug:      | :bug:   | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :bug:   | :bug:   |
+| beta        | :bug:   |         |           | :sunny: | :sunny:      | :sunny:      | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny: |
+| iota        | :sunny: |         |           | :sunny: | :sunny:      | :bug:        | :bug:          | :sunny:        | :sunny: | :sunny:   | :sunny: | :bug:   | :bug:      | :bug:   | :bug:      | :bug:   | :sunny: | :sunny: | :cloud: | :bug:   | :cloud: | :cloud:   | :cloud: | :sunny: | :sunny: |
+| large       | :sunny: |         |           | :sunny: |              | :sunny:      | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    |         |            |         | :sunny: | :sunny: | :sunny: |         |         |           |         | :sunny: | :sunny: |
+| prim_int    | :sunny: |         |           | :sunny: | :sunny:      | :sunny:      | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny: |
+| prim_float  | :sunny: |         |           | :sunny: | :sunny:      | :sunny:      | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :bug:   | :bug:      | :bug:   | :bug:      | :bug:   | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :cloud:   | :cloud: | :sunny: | :sunny: |
+| prim_string |         |         |           | :sunny: | :sunny:      | :sunny:      | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny: |
+| fo_record   | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny:      | :sunny:      | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :bug:   | :bug:   |
+| pa_record   | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny:      | :sunny:      | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :bug:   | :bug:   |
+| pr_record   | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny:      | :sunny:      | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :bug:   | :bug:   |
+| dep_record  | :sunny: | :bug:   | :bug:     | :sunny: | :sunny:      | :bug:        | :bug:          | :sunny:        | :sunny: | :sunny:   | :sunny: | :bug:   | :bug:      | :bug:   | :bug:      | :bug:   | :sunny: | :sunny: | :bug:   | :bug:   | :bug:   | :bug:     | :bug:   | :bug:   | :bug:   |
+| enum        | :sunny: |         |           | :sunny: | :sunny:      | :sunny:      | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny: |
+| is_zero     |         |         |           | :sunny: |              |              |                |                | :sunny: |           |         |         |            |         |            |         |         |         |         |         |         |           |         |         |         |
+| sigma_bool  | :sunny: | :bug:   | :bug:     | :sunny: | :sunny:      | :bug:        | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :bug:   | :bug:   | :bug:   | :bug:     | :bug:   | :bug:   | :bug:   |
+| sigma_bool2 | :sunny: |         |           | :sunny: | :sunny:      | :bug:        | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: |         |         |         |         |         |           |         | :bug:   | :bug:   |
+| is_leq      |         |         |           | :sunny: |              |              |                |                | :sunny: |           |         |         |            |         |            |         |         |         |         |         |         |           |         |         |         |
+| ord         | :bug:   |         |           | :sunny: | :sunny:      | :bug:        | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :bug:   | :bug:   | :bug:   | :bug:     | :bug:   | :sunny: | :sunny: |
+| ord2        |         |         |           | :sunny: |              | :bug:        | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: |         |         |         |         |         |           |         | :sunny: | :sunny: |
+| val         | :sunny: |         |           | :sunny: | :sunny:      | :bug:        | :sunny:        | :sunny:        | :sunny: | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :bug:   | :bug:   | :bug:   | :bug:     | :bug:   | :sunny: | :sunny: |
+| eq          | :bug:   |         |           |         | :sunny:      |              |                | :bug:          |         |           | :sunny: | :bug:   | :bug:      | :bug:   | :bug:      | :bug:   | :sunny: | :sunny: | :bug:   | :bug:   | :sunny: | :bug:     | :bug:   |         |         |
+| bool        | :sunny: |         |           |         | :sunny:      |              |                | :sunny:        |         | :sunny:   | :sunny: | :sunny: | :sunny:    | :sunny: | :sunny:    | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny: | :sunny:   | :sunny: |         |         |
+| alias       |         |         |           | :sunny: |              | :sunny:      | :sunny:        |                | :sunny: |           |         |         |            | :sunny: | :sunny:    | :sunny: |         |         |         |         |         |           |         |         |         |
+<!-- coverage:end -->
+
+</p></details>
+
+### Mutual inductives
+
+On a mutual inductive (`mempty`, `munit`, `mpeano`, `moption` and `mtree` in
+the table above) the derivation is run on all the members of the block, no
+matter which one is given, but for `eq` and `eqK`, which only process the
+member they are given. `lens` and `lens_laws` skip mutual inductives.
 
 ## Writing a new derivation
 

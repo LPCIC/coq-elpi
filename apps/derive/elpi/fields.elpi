@@ -21,11 +21,7 @@ std.stop-do! [P|PS] :- coq.say P, ((pi x\ stop x :- !, fail) ==> P), !, std.stop
 std.stop-do! [P|_] :- coq.say "STOP" P.
 
 func main inductive, string -> list (pred).
-main T Prefix C :- coq.mutual? T, !,
-  coq.mutual.members T TS,
-  std.map TS (t\c\ sigma p\ derive.mutual.selected-prefix T Prefix t p, main1 t p c) CS,
-  std.flatten CS C.
-main T Prefix C :- main1 T Prefix C.
+main T Prefix C :- derive.mutual.map-members T Prefix main1 C.
 
 func main1 inductive, string -> list (pred).
 main1 I Prefix AllCL :- std.do! [
