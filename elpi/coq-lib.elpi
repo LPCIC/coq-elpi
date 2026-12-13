@@ -956,6 +956,15 @@ func selected-prefix inductive, string, inductive -> string.
 selected-prefix Selected Prefix T Prefix :- Selected = T, !.
 selected-prefix _ _ T P :- P is {coq.gref->id (indt T)} ^ "_".
 
+% [map-members T Prefix F CL] runs F on each member of the mutual block of T,
+% with its prefix (see selected-prefix), or on T if it is not mutual
+func map-members inductive, string, (func inductive, string -> list (pred)) -> list (pred).
+map-members T Prefix F CL :- coq.mutual? T, !,
+  coq.mutual.members T TS,
+  std.map TS (t\c\ sigma P\ selected-prefix T Prefix t P, F t P c) CLS,
+  std.flatten CLS CL.
+map-members T Prefix F CL :- F T Prefix CL.
+
 }
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

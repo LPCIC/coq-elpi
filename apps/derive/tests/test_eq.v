@@ -13,13 +13,13 @@ Elpi derive.eq box_peano.
 Elpi derive.eq rose.
 Elpi derive.eq rose_p.
 Elpi derive.eq rose_o.
-Fail Elpi derive.eq nest.
+Fail Elpi derive.eq nest. (* expected *)
 Fail Elpi derive.eq w. (* expected *)
 Elpi derive.eq vect.
 Fail Elpi derive.eq dyn. (* expected *)
 Elpi derive.eq zeta.
 Elpi derive.eq beta.
-Fail Elpi derive.eq iota.
+Fail Elpi derive.eq iota. (* expected *)
 Elpi derive.eq large.
 Elpi derive.eq prim_int.
 Elpi derive.eq prim_float.

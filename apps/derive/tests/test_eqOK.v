@@ -25,12 +25,12 @@ Fail Elpi derive.eqOK vect.
 Fail Elpi derive.eqOK dyn.
 Elpi derive.eqOK zeta.
 Elpi derive.eqOK beta.
-Fail Elpi derive.eqOK iota.
+Fail Elpi derive.eqOK iota. (* expected *)
 (*
 Elpi derive.eqOK large.
 *)
 Elpi derive.eqOK prim_int.
-Fail Elpi derive.eqOK prim_float.
+Fail Elpi derive.eqOK prim_float. (* expected *)
 Elpi derive.eqOK prim_string.
 Elpi derive.eqOK fo_record.
 Elpi derive.eqOK pa_record.

@@ -88,6 +88,8 @@ declare-lens Prefix I (pr FieldName Proj) RawBody (lens-db I Proj C):-
     true.
 
 func main inductive, string -> list (pred).
+main T _ _ :- coq.mutual? T, !,
+  coq.error "derive.lens:" {coq.gref->id (indt T)} "belongs to a mutual block, which is not supported".
 main I Prefix Clauses :- std.do! [
   coq.env.indt-decl I Decl, % easy to recurse on
   coq.env.projections I Projs,

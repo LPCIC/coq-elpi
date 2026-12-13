@@ -15,7 +15,7 @@ Elpi derive.param1.trivial is_option.
 Elpi derive.param1.trivial is_pair.
 Elpi derive.param1.trivial is_seq.
 Elpi derive.param1.trivial is_box_peano.
-Fail Elpi derive.param1.trivial is_nest.
+Fail Elpi derive.param1.trivial is_nest. (* expected *)
 Elpi derive.param1.trivial is_rose.
 Elpi derive.param1.trivial is_rose_p.
 Elpi derive.param1.trivial is_rose_o.

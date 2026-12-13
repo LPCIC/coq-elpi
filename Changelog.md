@@ -29,13 +29,23 @@
 - Breaking change: `coq.error`, `coq.warn` and `coq.warning` no longer take
   the location of the message from their first argument, use
   `@located! (some Loc) ==> coq.error ...` instead
+- Fix `coq.build-mindt-decl` failing with an Elpi anomaly when the block has
+  parameters
 
 ### APPS:
+- Mutual inductives supported by derive in more derivations: param1_congr,
+  param1_inhab, param1_trivial, induction, fields, eqb, eqbcorrect, eqbOK,
+  bcongr, param2. The limitations are listed in the Coverage section of
+  `apps/derive/README.md`
 - derive.param1: the translation of a coinductive type is coinductive (it was
   inductive), and derive.param1_functor rejects it
 - derive.param2: the relations on types in `Set` live in `Type`, so that the
   translation of nested types (as `Inductive t := K (l : list t)`) is well
   typed
+- derive.param2: translation of the primitive types of integers, floats and
+  strings
+- derive.lens_laws: fail on a type without lenses, instead of succeeding
+  without declaring anything
 
 # [3.7.0] 22/11/2026
 
