@@ -1891,8 +1891,14 @@ let coq_header_builtins =
 % substantially or even disappear in future versions.
 |};
   ]
+[%%if coq = "9.0" || coq = "9.1" || coq = "9.2" || coq = "9.3"]
+let arguments_local (local:bool) = local
+[%%else]
+let arguments_local local = if local then Libobject.Local else Libobject.SuperGlobal
+[%%endif]
 
 let compat_reduction_behavior_set ~local gref strategy =
+  let local = arguments_local local in
   Reductionops.ReductionBehaviour.set ~local gref (Some strategy)
 
 let compat_reset_simplification =
@@ -1909,6 +1915,7 @@ Supported attributes:
      match gref with
      | ConstRef gref ->
        let local = options.local <> Some false in
+       let local = arguments_local local in
        Reductionops.ReductionBehaviour.set ~local gref None;
        Univ.ContextSet.empty, state, (), []
      | _ -> err Pp.(str "reset-simplification must be called on constant")))),
@@ -4029,7 +4036,7 @@ Supported attributes:
      let imps = imps |> List.(map (map (function
        | B.Unspec -> Anonymous, Glob_term.Explicit
        | B.Given x -> Anonymous, x))) in
-     Impargs.set_implicits local gref imps;
+     Impargs.set_implicits (arguments_local local) gref imps;
      Univ.ContextSet.empty, state, (), []))),
   DocAbove);
 
@@ -4042,7 +4049,7 @@ Supported attributes:
 - @global! (default: false)|})),
   (fun gref ~depth { options } _ -> grab_global_env "coq.arguments.set-default-implicit" (fun state ->
      let local = options.local <> Some false in
-     Impargs.declare_implicits local gref;
+     Impargs.declare_implicits (arguments_local local) gref;
      Univ.ContextSet.empty, state, (), []))),
   DocAbove);
 
@@ -4070,7 +4077,7 @@ Supported attributes:
      let names = names |> List.map (function
        | None -> Names.Name.Anonymous
        | Some x -> Names.(Name.Name (Id.of_string x))) in
-     Arguments_renaming.rename_arguments local gref names;
+     Arguments_renaming.rename_arguments (arguments_local local) gref names;
      Univ.ContextSet.empty, state, (), []))),
   DocAbove);
 
@@ -4102,7 +4109,7 @@ Supported attributes:
 - @global! (default: false)|}))),
   (fun gref scopes ~depth { options } _ -> grab_global_env "coq.arguments.set-scope" (fun state ->
      let local = options.local <> Some false in
-     declare_arguments_scope local gref scopes;
+     declare_arguments_scope (arguments_local local) gref scopes;
      Univ.ContextSet.empty, state, (), []))),
   DocAbove);
 
