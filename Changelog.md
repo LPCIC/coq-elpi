@@ -32,6 +32,11 @@
 - Fix `coq.build-mindt-decl` failing with an Elpi anomaly when the block has
   parameters
 
+### Performance:
+- Compiled libraries refer to the Elpi code they inherit from other libraries
+  instead of containing a copy of it. This makes `.vo` files smaller and
+  `Require` faster when many libraries declare commands or tactics
+
 ### APPS:
 - Mutual inductives supported by derive in more derivations: param1_congr,
   param1_inhab, param1_trivial, induction, fields, eqb, eqbcorrect, eqbOK,

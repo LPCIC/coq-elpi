@@ -8,16 +8,30 @@ module EP = API.Parse
 
 open Rocq_elpi_utils
 type program_name = Loc.t * qualified_name
-type cunit = Full of Names.KerName.t * EC.compilation_unit | Signature of Names.KerName.t * EC.compilation_unit_signature
-let name_of_cunit = function Full(_,u) -> EC.compilation_unit_name u | Signature(_,s) -> EC.compilation_unit_signature_name s
-let kn_of_cunit = function Full(kn,_) -> kn | Signature(kn,_) -> kn
+type cunit =
+  | Full of Names.KerName.t * EC.compilation_unit
+  | Signature of Names.KerName.t * EC.compilation_unit_signature
+  | Ref of Names.KerName.t
+  (* [Ref kn] is the unit [Full (kn, u)] that the table of units holds. The
+     library objects use it, thus a library does not contain a copy of each
+     unit that its programs accumulate. *)
+(* The label of an interned unit is the name of the unit, a colon and a digest. *)
+let name_of_ref kn =
+  let s = Names.Label.to_string (Names.KerName.label kn) in
+  match String.rindex_opt s ':' with Some i -> String.sub s 0 i | None -> s
+let name_of_cunit = function
+  | Full(_,u) -> EC.compilation_unit_name u
+  | Signature(_,s) -> EC.compilation_unit_signature_name s
+  | Ref kn -> name_of_ref kn
+let kn_of_cunit = function Full(kn,_) -> kn | Signature(kn,_) -> kn | Ref kn -> kn
 type what = Code | SignatureOnly
 let pp_cunit fmt = function
   | Full (kn,u) -> Format.fprintf fmt "Full(%s,%s)" Names.KerName.(debug_to_string kn) (EC.compilation_unit_name u)
   | Signature(kn,s) -> Format.fprintf fmt "Signature(%s,%s)" Names.KerName.(debug_to_string kn) (EC.compilation_unit_signature_name s)
+  | Ref kn -> Format.fprintf fmt "Full(%s,%s)" Names.KerName.(debug_to_string kn) (name_of_ref kn)
 let eq_cunit x y =
   match x,y with
-  | Full(k1,_), Full(k2,_) -> Names.KerName.equal k1 k2
+  | (Full(k1,_) | Ref k1), (Full(k2,_) | Ref k2) -> Names.KerName.equal k1 k2
   | Signature(k1,_), Signature(k2,_) -> Names.KerName.equal k1 k2
   | _ -> false
 
@@ -55,6 +69,9 @@ let subst_cunit subst = function
   | Signature (kn, cu) as orig ->
     let kn' = Mod_subst.subst_kn subst kn in
     if kn == kn' then orig  else Signature (kn', cu)
+  (* A [Ref] is the name of a unit at the top level of a library. A
+     substitution does not change such a unit. *)
+  | Ref _ as orig -> orig
 
 let subst_src subst = function
   | File ({ fname; fast } as f) ->
@@ -69,14 +86,14 @@ let alpha = 65599
 let combine_hash h1 h2 = h1 * alpha + h2
 
 let hash_cunit = function
-  | Full (kn,_) -> Names.KerName.hash kn
+  | Full (kn,_) | Ref kn -> Names.KerName.hash kn
   | Signature (kn,_) -> Names.KerName.hash kn + 1
 let compare_cunit a b =
   match a,b with
-  | Full(kn1,_), Full(kn2,_) -> Names.KerName.compare kn1 kn2
+  | (Full(kn1,_) | Ref kn1), (Full(kn2,_) | Ref kn2) -> Names.KerName.compare kn1 kn2
   | Signature(kn1,_), Signature(kn2,_) -> Names.KerName.compare kn1 kn2
-  | Full _, Signature _ -> -1
-  | Signature _, Full _ -> +1
+  | (Full _ | Ref _), Signature _ -> -1
+  | Signature _, (Full _ | Ref _) -> +1
 
 let hash_list f z l = List.fold_left (fun acc x -> combine_hash (f x) acc) z l
 
@@ -393,14 +410,41 @@ let cc_flags () =
   (* the first error of the compiler is an exception (Error.ElpiError, Parse.ParseError) *)
   { EC.default_flags with EC.defined_variables = Summary.(!debug_vars); EC.max_errors = 0 }
 
-let source_cache1 = Summary.local_ref ~name:"elpi-units1" Names.KNmap.empty
+(* The table of units is not local: the summaries of the programs hold a
+   [Ref] to a unit and not the unit, thus a marshalled state, for example the
+   state of a worker, must contain the table. *)
+let source_cache1 = Summary.ref ~name:"elpi-units1" Names.KNmap.empty
 let source_cache2 = Summary.local_ref ~name:"elpi-units2" CString.Map.empty
 
 let source_cache_lookup flags hash =
   let kn = CString.Map.find hash !source_cache2 in
-  let u,cf = Names.KNmap.find kn !source_cache1 in
+  let u,cf = Names.KNmap.find kn Summary.(!source_cache1) in
   if flags <> cf then raise Not_found (* TODO ERROR *)
   else kn, u
+
+let resolve_cunit = function
+  | Ref kn ->
+    begin match Names.KNmap.find_opt kn Summary.(!source_cache1) with
+    | Some (u, _) -> Full (kn, u)
+    | None -> CErrors.anomaly Pp.(str "Elpi: unknown unit " ++ Names.KerName.print kn)
+    end
+  | (Full _ | Signature _) as u -> u
+
+(* Only a unit at the top level of a library becomes a [Ref]: the table has
+   such a unit each time the library is loaded, and no substitution applies
+   to it. *)
+let compact_cunit = function
+  | Full (kn, _) as u ->
+    begin match Names.KerName.modpath kn with
+    | Names.ModPath.MPfile _ when Names.KNmap.mem kn Summary.(!source_cache1) -> Ref kn
+    | _ -> u
+    end
+  | (Signature _ | Ref _) as u -> u
+
+let compact_src = function
+  | File { fname; fast } -> File { fname; fast = compact_cunit fast }
+  | DatabaseBody _ as s -> s
+  | DatabaseHeader { dast } -> DatabaseHeader { dast = compact_cunit dast }
 
 let last_kn = ref None
 
@@ -408,7 +452,7 @@ let in_source : Names.Id.t -> EC.compilation_unit * EC.flags -> Libobject.obj =
   let open Libobject in
   let cache ((_,kn), (u,cf)) =
     last_kn := Some kn;
-    source_cache1 := Names.KNmap.add kn (u,cf) !source_cache1;
+    Summary.(source_cache1 := Names.KNmap.add kn (u,cf) !source_cache1);
     source_cache2 := CString.Map.add (EC.compilation_unit_digest u) kn !source_cache2;
   in
   let import _ (_, s as o) = cache o in
@@ -429,7 +473,7 @@ let intern x cc =
     @@ Printf.sprintf "%s:%s" (EC.compilation_unit_name x) (Digest.to_hex (EC.compilation_unit_digest x)) in
   Lib.add_leaf (in_source id (x,cc));
   let kn = Option.get !last_kn in
-  let u,_ = Names.KNmap.find kn !source_cache1 in
+  let u,_ = Names.KNmap.find kn Summary.(!source_cache1) in
   kn, u
   
 let unit_from_ast ?error_header ~elpi ~flags ~base ~loc ast =
@@ -460,9 +504,10 @@ let unit_from_plugin ?error_header ~elpi ~base ~loc builtins ~flags : cunit =
 
 let assemble_unit ~loc base u =
   handle_elpi_compiler_errors ~loc (fun () ->
-    match u with
+    match resolve_cunit u with
     | Full(_, u) -> with_warnings (EC.extend ~base ~flags:(cc_flags ()) u)
-    | Signature(_, s) -> with_warnings (EC.extend_signature ~base ~flags:(cc_flags ()) s))
+    | Signature(_, s) -> with_warnings (EC.extend_signature ~base ~flags:(cc_flags ()) s)
+    | Ref _ -> assert false)
     
 let assemble_units ~base ~loc units =
   List.fold_left (assemble_unit ~loc) base units
@@ -540,12 +585,12 @@ let get ?(fail_if_not_exists=false) p =
     let files, units, dbs, prog =
       match src with
       (* undup *)
-      | File { fname; fast = Full (kn,_) } when CString.Set.mem fname files || Names.KNset.mem kn units -> files, units, dbs, prog
-      | DatabaseHeader { dast = Full(kn,_) } when Names.KNset.mem kn units -> files, units, dbs, prog
+      | File { fname; fast = (Full (kn,_) | Ref kn) } when CString.Set.mem fname files || Names.KNset.mem kn units -> files, units, dbs, prog
+      | DatabaseHeader { dast = (Full(kn,_) | Ref kn) } when Names.KNset.mem kn units -> files, units, dbs, prog
       | DatabaseBody n  when SLSet.mem n dbs -> files, units, dbs, prog
       (* add *)
-      | File { fname; fast = Full (kn,_) as u } -> CString.Set.add fname files, (Names.KNset.add kn units), dbs, Some (Code.snoc_opt u prog)
-      | DatabaseHeader { dast = Full(kn,_) as u } -> files, (Names.KNset.add kn units), dbs, Some (Code.snoc_opt u prog)
+      | File { fname; fast = (Full (kn,_) | Ref kn) as u } -> CString.Set.add fname files, (Names.KNset.add kn units), dbs, Some (Code.snoc_opt u prog)
+      | DatabaseHeader { dast = (Full(kn,_) | Ref kn) as u } -> files, (Names.KNset.add kn units), dbs, Some (Code.snoc_opt u prog)
       | DatabaseBody n -> files, units, SLSet.add n dbs, Some (Code.snoc_db_opt Hashtbl.hash n prog)
       | File { fast = Signature _ as u } -> files, units, dbs, Some (Code.snoc_opt u prog)
       | DatabaseHeader { dast = Signature _ as u } ->
@@ -567,12 +612,12 @@ let get ?(fail_if_not_exists=false) p =
   
   let init_program name ~loc:_ ul =
     ul |> List.iter (fun u ->
-      let obj = in_program (name, u, Initialization) in
+      let obj = in_program (name, compact_src u, Initialization) in
       Lib.add_leaf obj)
   ;;
   
   let add_to_program name v =
-    let obj = in_program (name, v, User) in
+    let obj = in_program (name, compact_src v, User) in
     Lib.add_leaf obj
 
   let code ?(even_if_empty=false) n : Chunk.t Code.t option =
@@ -652,7 +697,7 @@ let get ?(fail_if_not_exists=false) p =
   let accum = ref 0
   let add_to_db program code vars scope =
     ignore @@ Lib.add_leaf
-      (in_db (Names.Id.of_string (incr accum; Printf.sprintf "_ELPI_%d" !accum)) { program; code; scope; vars })
+      (in_db (Names.Id.of_string (incr accum; Printf.sprintf "_ELPI_%d" !accum)) { program; code = List.map compact_cunit code; scope; vars })
 
   let add_to_file program code =
     ignore @@ Lib.add_leaf
@@ -704,7 +749,11 @@ let get ?(fail_if_not_exists=false) p =
 
   let command_base_signature ~loc =
     command_init () |> List.map (function
-    | File { fast = Full(kn,u) } -> Signature (kn,EC.signature u) 
+    | File { fast } ->
+      begin match resolve_cunit fast with
+      | Full(kn,u) -> Signature (kn,EC.signature u)
+      | _ -> assert false
+      end
     | _ -> assert false)
 
   let init_db qualid ~loc (sloc,s) =
