@@ -5,7 +5,13 @@ From Stdlib Require Import ZArith Lia.
 
 Elpi Tactic mp_lia.
 Elpi Accumulate lp:{{
-  solve G GL :- coq.ltac.call-mltac "rocq-micromega-plugin.plugin" "Lia" 0 G GL ok.
+  % Stdlib up to 9.2 uses the plugin of rocq-runtime
+  pred plugin -> string.
+  plugin "rocq-runtime.plugins.micromega" :-
+    coq.locate-all "micromega_plugin.witness.ZArithProof" [], !.
+  plugin "rocq-micromega-plugin.plugin".
+
+  solve G GL :- plugin P, coq.ltac.call-mltac P "Lia" 0 G GL ok.
 }}.
 Tactic Notation "mylia" :=
   Zify.zify; elpi mp_lia ltac_tactic:(zchecker).
