@@ -706,9 +706,26 @@ let parse_string f ?loc x =
   let strm = Gramlib.Stream.of_string ?offset x in
   Procq.Entry.parse f (Procq.Parsable.make ?loc strm)
 
+(* The lexer of Rocq only says "Unterminated quotation" *)
+let is_lp_followed_by_space ~loc src eloc =
+  let i = eloc.Loc.bp - loc.Loc.bp in
+  i >= 0 && i + 3 < String.length src &&
+  String.equal (String.sub src i 3) "lp:" &&
+  (match src.[i+3] with ' ' | '\t' | '\n' | '\r' -> true | _ -> false)
+
+let parse_quotation ~loc src =
+  try parse_string ~loc lconstr_eoi src
+  with CLexer.Error.E _ as e ->
+    let e, info = Exninfo.capture e in
+    match Loc.get_loc info with
+    | Some eloc when is_lp_followed_by_space ~loc src eloc ->
+        API.Error.error ~component:"Quotation" ~loc:(of_coq_loc eloc)
+          "No space is allowed after 'lp:', write 'lp:X', 'lp:(F X)' or 'lp:{{ .. }}'."
+    | _ -> Exninfo.iraise (e, info)
+
 let coq_quotation ~language state loc src =
   let cloc = to_coq_loc loc in
-  let ce = parse_string ~loc:cloc lconstr_eoi src in
+  let ce = parse_quotation ~loc:cloc src in
   (* Format.eprintf "quotation: %s in %s\n%!" src (Pp.string_of_ppcmds (Printer.pr_named_context_of (get_glob_env state).env (get_sigma state))); *)
   let glob = Constrintern.intern_constr (get_glob_env state).env (get_sigma state) ce in
   gterm2lpast ~language state glob
