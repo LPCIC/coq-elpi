@@ -98,7 +98,7 @@ let handle_elpi_compiler_errors ~loc ?error_header f =
     let _,info = Exninfo.capture e in
     let msg, loc = patch_loc_source loc (Some (to_coq_loc oloc)) (Pp.str msg) in
     CErrors.user_err ~info ~loc (w_header msg)
-  | ParseError _ as e ->
+  | (ParseError _ | CLexer.Error.E _) as e ->
     let _,info = Exninfo.capture e in
     let cloc = Loc.get_loc info in
     let msg = CErrors.print_no_report e in

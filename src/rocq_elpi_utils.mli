@@ -31,7 +31,7 @@ val with_warnings : 'a * Elpi.API.Error.t list * Elpi.API.Error.warning list -> 
 (* a parsed or compiled query: its warnings are emitted, its error is raised *)
 val query_or_error : ('a, Elpi.API.Error.t) result * Elpi.API.Error.warning list -> 'a
 
-(* Error.ElpiError, ParserError, Gramlib.Error (coq parser inside quotations) and Sys_error *)
+(* Error.ElpiError, ParserError, Gramlib.Error and CLexer.Error (coq parser and lexer inside quotations) and Sys_error *)
 val handle_elpi_compiler_errors :
   loc:Loc.t -> ?error_header:string -> (unit -> 'b) -> 'b
 

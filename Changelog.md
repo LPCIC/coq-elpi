@@ -18,6 +18,10 @@ Requires Elpi 4.1.0 and Rocq 9.0, 9.1, 9.2 and 9.3.
 - The error messages of `coq.typecheck`, `coq.elaborate-skeleton` and similar
   APIs start with the location of the error, when Rocq gives one, in the format
   `File "...", line ..., column ..., characters ...-...:`
+- A space after `lp:` in a quotation, as in `{{ lp: _ }}`, is reported with a
+  dedicated error message (Rocq 9.2 and later; before, Rocq ignores `lp:`)
+- The errors of the lexer of Rocq in a quotation inside an `.elpi` file are
+  located
 
 ### API:
 - New `coq.diagnostic->loc` to extract the location from the header of an

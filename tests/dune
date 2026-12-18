@@ -14,6 +14,14 @@
    (run rocq_elpi_optcomp "%{rocq:version.major}.%{rocq:version.minor}" %{deps}))))
 
 (rule
+ (target test_quotation_space.v)
+ (deps
+  (glob_files test_quotation_space.v.in))
+ (action
+  (with-stdout-to %{target}
+   (run rocq_elpi_optcomp "%{rocq:version.major}.%{rocq:version.minor}" %{deps}))))
+
+(rule
  (target dummy.v)
  (deps (glob_files_rec *.elpi))
  (action
