@@ -1,4 +1,6 @@
-# Unreleased
+# [3.8.0] 18/12/2026
+
+Requires Elpi 4.1.0 and Rocq 9.0, 9.1, 9.2 and 9.3.
 
 ### Tactics:
 - Remove the `elpi query` tactic
