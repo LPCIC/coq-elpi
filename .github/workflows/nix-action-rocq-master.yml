@@ -2273,6 +2273,10 @@ jobs:
       run: NIXPKGS_ALLOW_UNFREE=1 nix-build --no-out-link --argstr bundle 
         "rocq-master" --argstr job "rocq-core"
     - if: steps.stepCheck.outputs.status != 'fetched'
+      name: 'Building/fetching previous CI target: micromega-plugin'
+      run: NIXPKGS_ALLOW_UNFREE=1 nix-build --no-out-link --argstr bundle 
+        "rocq-master" --argstr job "micromega-plugin"
+    - if: steps.stepCheck.outputs.status != 'fetched'
       name: Building/fetching current CI target
       run: NIXPKGS_ALLOW_UNFREE=1 nix-build --no-out-link --argstr bundle 
         "rocq-master" --argstr job "stdlib"
@@ -2415,7 +2419,15 @@ jobs:
 name: Nix CI for bundle rocq-master
 on:
   pull_request:
-    branches: [ master ]
+    paths:
+    - .github/workflows/nix-action-rocq-master.yml
+  pull_request_target:
+    paths-ignore:
+    - .github/workflows/nix-action-rocq-master.yml
+    types:
+    - opened
+    - synchronize
+    - reopened
   push:
     branches:
     - master
