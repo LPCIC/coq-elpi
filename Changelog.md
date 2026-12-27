@@ -29,9 +29,11 @@
 - Breaking change: `coq.error`, `coq.warn` and `coq.warning` no longer take
   the location of the message from their first argument, use
   `@located! (some Loc) ==> coq.error ...` instead
-- New `coq.arguments.tc-trigger` and `coq.arguments.set-tc-trigger`
-  according to https://github.com/rocq-prover/rocq/pull/23000
-  (no-ops on Rocq < 9.4, which has no typeclass triggers)
+- New `coq.arguments.elaboration` and `coq.arguments.set-elaboration` to read
+  and write the `&` (bidirectionality hint) and `?` (typeclass trigger)
+  modifiers of `Arguments` as an ordered list of `elaboration_directive`,
+  see https://github.com/rocq-prover/rocq/pull/23000
+  (on Rocq < 9.4 only `&` is read, and setting is a no-op)
 
 ### APPS:
 - derive.param1: the translation of a coinductive type is coinductive (it was

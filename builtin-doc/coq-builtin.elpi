@@ -1522,15 +1522,32 @@ builtin func coq.arguments.set-simplification gref,
 % - @global! (default: false)
 builtin func coq.arguments.reset-simplification gref.
 
-% [coq.arguments.tc-trigger GR N] reads the typeclass trigger position (the
-% ? marker) (rocq > 9.3)
-builtin func coq.arguments.tc-trigger gref -> option int.
+% What the elaborator does, while typing the arguments of a function,
+% once the given number of arguments (including implicit ones) is typed
+data elaboration_directive.
+symb bidirectional : int -> elaboration_directive.  % unify with the expected type, Arguments foo .. & ..
+symb resolve-tc    : int -> elaboration_directive.  % solve the pending typeclass constraints, Arguments foo .. ? .. (rocq > 9.3)
 
-% [coq.arguments.set-tc-trigger GR N] sets the typeclass trigger, 0 disables
-% it.
+% [coq.arguments.elaboration GR Directives] reads the directives for the
+% elaborator, in the order in which they are run.
+% See also the & and ? modifiers for the Arguments command.
+builtin func coq.arguments.elaboration gref -> list elaboration_directive.
+
+% [coq.arguments.set-elaboration GR Directives] sets the directives for the
+% elaborator, replacing the existing ones.
+% Directives are run in the given order, hence positions cannot
+% decrease.
+% When positions are equal the order matters:
+% - [bidirectional N, resolve-tc N] is Arguments foo .. & ? ..
+% - [resolve-tc N, bidirectional N] is Arguments foo .. ? & ..
+% - [] clears both modifiers.
+% Each directive can occur at most once.
+% See also the & and ? modifiers for the Arguments command.
+% This is a no-op on rocq < 9.4.
 % Supported attributes:
 % - @global! (default: false)
-builtin func coq.arguments.set-tc-trigger gref, int.
+builtin func coq.arguments.set-elaboration gref, 
+                                          list elaboration_directive.
 
 % [coq.locate-abbreviation Name Abbreviation] locates an abbreviation.  It's
 % a fatal error if Name cannot be located.

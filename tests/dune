@@ -14,9 +14,9 @@
    (run rocq_elpi_optcomp "%{rocq:version.major}.%{rocq:version.minor}" %{deps}))))
 
 (rule
- (target test_API_arguments_tc_trigger.v)
+ (target test_API_arguments_elaboration.v)
  (deps
-  (glob_files test_API_arguments_tc_trigger.v.in))
+  (glob_files test_API_arguments_elaboration.v.in))
  (action
   (with-stdout-to %{target}
    (run rocq_elpi_optcomp "%{rocq:version.major}.%{rocq:version.minor}" %{deps}))))

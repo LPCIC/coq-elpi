@@ -1914,38 +1914,96 @@ Supported attributes:
      | _ -> err Pp.(str "reset-simplification must be called on constant")))),
   DocAbove)]
 
+type elaboration_directive = Bidirectional of int | ResolveTC of int
+
+let elaboration_directive = let open API.AlgebraicData in declare {
+  ty = Conv.TyName "elaboration_directive";
+  doc = {|What the elaborator does, while typing the arguments of a function,
+once the given number of arguments (including implicit ones) is typed|};
+  pp = (fun fmt -> function
+    | Bidirectional n -> Format.fprintf fmt "bidirectional %d" n
+    | ResolveTC n -> Format.fprintf fmt "resolve-tc %d" n);
+  constructors = [
+    K("bidirectional","unify with the expected type, Arguments foo .. & ..",A(B.int,N),
+      B (fun n -> Bidirectional n),
+      M (fun ~ok ~ko -> function Bidirectional n -> ok n | _ -> ko ()));
+    K("resolve-tc","solve the pending typeclass constraints, Arguments foo .. ? .. (rocq > 9.3)",A(B.int,N),
+      B (fun n -> ResolveTC n),
+      M (fun ~ok ~ko -> function ResolveTC n -> ok n | _ -> ko ()));
+  ]
+} |> CConv.(!<)
+
+(* The order of the directives is the one in which they are run *)
+let parse_elaboration_directives l =
+  let rec aux last bidi tc = function
+    | [] -> bidi, tc
+    | (Bidirectional n | ResolveTC n) :: _ when n < last ->
+        err Pp.(str "set-elaboration: the positions of the directives must be non-negative and cannot decrease")
+    | Bidirectional _ :: _ when Option.has_some bidi ->
+        err Pp.(str "set-elaboration: bidirectional may only occur once")
+    | ResolveTC _ :: _ when Option.has_some tc ->
+        err Pp.(str "set-elaboration: resolve-tc may only occur once")
+    | ResolveTC 0 :: _ ->
+        err Pp.(str "set-elaboration: resolve-tc cannot be put before the first argument")
+    | Bidirectional n :: l -> aux n (Some n) tc l
+    | ResolveTC n :: l -> aux n bidi (Some (n, Option.has_some bidi)) l
+  in
+  aux 0 None None l
+
 [%%if coq = "9.0" || coq = "9.1" || coq = "9.2" || coq = "9.3"]
-(* typeclass triggers do not exist before Rocq 9.4 *)
-let get_typeclass_trigger _env _gref = None
-let set_typeclass_trigger ~local:_ _gref _n = ()
+(* no typeclass triggers and no API to set bidirectionality hints before Rocq 9.4 *)
+let get_elaboration_directives env gref =
+  match Pretyping.get_bidirectionality_hint env gref with
+  | None -> []
+  | Some n -> [Bidirectional n]
+let set_elaboration_directives ~local:_ _gref _bidi _tc = ()
 [%%else]
-let get_typeclass_trigger env gref =
-  Pretyping.get_typeclass_trigger env gref
-let set_typeclass_trigger ~local gref n =
-  ComArguments.set_typeclass_trigger ~section_local:local gref n
+let get_elaboration_directives env gref =
+  let bidi = Option.map (fun n -> Bidirectional n) (Pretyping.get_bidirectionality_hint env gref) in
+  let tc = Option.map (fun n -> ResolveTC n) (Pretyping.get_typeclass_trigger env gref) in
+  let l = if Pretyping.typeclass_trigger_after_bidi env gref then [bidi; tc] else [tc; bidi] in
+  List.filter_map (fun x -> x) l
+let set_elaboration_directives ~local gref bidi tc =
+  let after_bidi, tc = match tc with
+    | None -> false, 0 (* 0 clears the trigger *)
+    | Some (n, after_bidi) -> after_bidi, n in
+  ComArguments.set_bidirectionality_hint ~section_local:local gref bidi;
+  ComArguments.set_typeclass_trigger ~after_bidi ~section_local:local gref tc
 [%%endif]
 
-let tc_trigger_builtins =
+let elaboration_builtins =
   let open API.BuiltIn in
   let open Pred in
   let open Notation in
-  [MLCode(Pred("coq.arguments.tc-trigger",
+  [MLData elaboration_directive;
+
+  MLCode(Pred("coq.arguments.elaboration",
     In(gref,"GR",
-    Out(option int,"N",
-    Read (global, "reads the typeclass trigger position (the ? marker) (rocq > 9.3)"))),
-  (fun gref _ ~depth { env } _ _ -> !: (get_typeclass_trigger env gref))),
+    Out(list elaboration_directive,"Directives",
+    Read (global, {|reads the directives for the elaborator, in the order in which they are run.
+See also the & and ? modifiers for the Arguments command.|}))),
+  (fun gref _ ~depth { env } _ _ -> !: (get_elaboration_directives env gref))),
   DocAbove);
 
-  MLCode(Pred("coq.arguments.set-tc-trigger",
+  MLCode(Pred("coq.arguments.set-elaboration",
     In(gref,"GR",
-    In(int,"N",
+    In(list elaboration_directive,"Directives",
     Full(global,
-{|sets the typeclass trigger, 0 disables it.
+{|sets the directives for the elaborator, replacing the existing ones.
+Directives are run in the given order, hence positions cannot decrease.
+When positions are equal the order matters:
+- [bidirectional N, resolve-tc N] is Arguments foo .. & ? ..
+- [resolve-tc N, bidirectional N] is Arguments foo .. ? & ..
+- [] clears both modifiers.
+Each directive can occur at most once.
+See also the & and ? modifiers for the Arguments command.
+This is a no-op on rocq < 9.4.
 Supported attributes:
 - @global! (default: false)|}))),
-  (fun gref n ~depth { options } _ -> grab_global_env "coq.arguments.set-tc-trigger" (fun state ->
+  (fun gref directives ~depth { options } _ -> grab_global_env "coq.arguments.set-elaboration" (fun state ->
      let local = options.local <> Some false in
-     set_typeclass_trigger ~local gref n;
+     let bidi, tc = parse_elaboration_directives directives in
+     set_elaboration_directives ~local gref bidi tc;
      Univ.ContextSet.empty, state, (), []))),
   DocAbove)]
 
@@ -4173,7 +4231,7 @@ Supported attributes:
      | _ -> err Pp.(str "set-simplification must be called on constant")))),
   DocAbove)
 
-  ] @ compat_reset_simplification @ tc_trigger_builtins @ [
+  ] @ compat_reset_simplification @ elaboration_builtins @ [
 
   MLCode(Pred("coq.locate-abbreviation",
     In(id, "Name",

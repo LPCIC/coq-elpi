@@ -1,0 +1,66 @@
+(* coq.arguments.set-elaboration is a no-op before Rocq 9.4 *)
+From elpi Require Import elpi.
+
+Elpi Command elaboration.
+
+#[skip="9\.[0-3]$"] Class Succ (m n : nat) := { pf : n = S m }.
+#[skip="9\.[0-3]$"] Hint Mode Succ ! - : typeclass_instances.
+#[skip="9\.[0-3]$"] Instance succ_S n : Succ n (S n) := {| pf := eq_refl |}.
+#[skip="9\.[0-3]$"] Definition phant (n : nat) := nat.
+#[skip="9\.[0-3]$"] Definition f (n : nat) {m : nat} {s : Succ n m} (k : nat) (e : k = m) : phant n := k.
+
+#[skip="9\.[0-3]$"] Elpi Query lp:{{ coq.arguments.elaboration {coq.locate "f"} [] }}.
+
+#[skip="9\.[0-3]$"] (* & ? : m is known to be 3 while typing the last argument *)
+#[skip="9\.[0-3]$"] Elpi Query lp:{{
+#[skip="9\.[0-3]$"]   coq.arguments.set-elaboration {coq.locate "f"} [bidirectional 3, resolve-tc 3],
+#[skip="9\.[0-3]$"]   coq.arguments.elaboration {coq.locate "f"} [bidirectional 3, resolve-tc 3]
+#[skip="9\.[0-3]$"] }}.
+#[skip="9\.[0-3]$"] Check f _ 3 ltac:(match goal with |- _ = 3 => reflexivity end) : phant 2.
+
+#[skip="9\.[0-3]$"] (* ? & : it is not *)
+#[skip="9\.[0-3]$"] Elpi Query lp:{{
+#[skip="9\.[0-3]$"]   coq.arguments.set-elaboration {coq.locate "f"} [resolve-tc 3, bidirectional 3],
+#[skip="9\.[0-3]$"]   coq.arguments.elaboration {coq.locate "f"} [resolve-tc 3, bidirectional 3]
+#[skip="9\.[0-3]$"] }}.
+#[skip="9\.[0-3]$"] Fail Check f _ 3 ltac:(match goal with |- _ = 3 => reflexivity end) : phant 2.
+
+#[skip="9\.[0-3]$"] (* setting replaces both *)
+#[skip="9\.[0-3]$"] Elpi Query lp:{{
+#[skip="9\.[0-3]$"]   coq.arguments.set-elaboration {coq.locate "f"} [resolve-tc 3],
+#[skip="9\.[0-3]$"]   coq.arguments.elaboration {coq.locate "f"} [resolve-tc 3],
+#[skip="9\.[0-3]$"]   coq.arguments.set-elaboration {coq.locate "f"} [bidirectional 0],
+#[skip="9\.[0-3]$"]   coq.arguments.elaboration {coq.locate "f"} [bidirectional 0],
+#[skip="9\.[0-3]$"]   coq.arguments.set-elaboration {coq.locate "f"} [],
+#[skip="9\.[0-3]$"]   coq.arguments.elaboration {coq.locate "f"} []
+#[skip="9\.[0-3]$"] }}.
+
+#[skip="9\.[0-3]$"] (* same data as the Arguments command *)
+#[skip="9\.[0-3]$"] Arguments f _ {_ _} & ? _ _.
+#[skip="9\.[0-3]$"] Elpi Query lp:{{ coq.arguments.elaboration {coq.locate "f"} [bidirectional 3, resolve-tc 3] }}.
+#[skip="9\.[0-3]$"] Arguments f _ {_ _} ? & _ _.
+#[skip="9\.[0-3]$"] Elpi Query lp:{{ coq.arguments.elaboration {coq.locate "f"} [resolve-tc 3, bidirectional 3] }}.
+#[skip="9\.[0-3]$"] Arguments f _ & {_ _} ? _ _.
+#[skip="9\.[0-3]$"] Elpi Query lp:{{ coq.arguments.elaboration {coq.locate "f"} [bidirectional 1, resolve-tc 3] }}.
+
+#[skip="9\.[0-3]$"] (* ill-formed directives *)
+#[skip="9\.[0-3]$"] Fail Elpi Query lp:{{ coq.arguments.set-elaboration {coq.locate "f"} [bidirectional 3, resolve-tc 2] }}.
+#[skip="9\.[0-3]$"] Fail Elpi Query lp:{{ coq.arguments.set-elaboration {coq.locate "f"} [resolve-tc 1, resolve-tc 2] }}.
+#[skip="9\.[0-3]$"] Fail Elpi Query lp:{{ coq.arguments.set-elaboration {coq.locate "f"} [bidirectional 1, bidirectional 2] }}.
+#[skip="9\.[0-3]$"] Fail Elpi Query lp:{{ coq.arguments.set-elaboration {coq.locate "f"} [resolve-tc 0] }}.
+#[skip="9\.[0-3]$"] Fail Elpi Query lp:{{ coq.arguments.set-elaboration {coq.locate "f"} [bidirectional -1] }}.
+
+#[skip="9\.[0-3]$"] (* @global! survives the section, positions are shifted by the discharge *)
+#[skip="9\.[0-3]$"] Section S.
+#[skip="9\.[0-3]$"] Variable T : Type.
+#[skip="9\.[0-3]$"] Definition g (t : T) (n : nat) {m : nat} {s : Succ n m} (k : nat) (e : k = m) : phant n := k.
+#[skip="9\.[0-3]$"] Definition h := g.
+#[skip="9\.[0-3]$"] Elpi Query lp:{{
+#[skip="9\.[0-3]$"]   coq.arguments.set-elaboration {coq.locate "h"} [bidirectional 4, resolve-tc 4],
+#[skip="9\.[0-3]$"]   @global! ==> coq.arguments.set-elaboration {coq.locate "g"} [bidirectional 4, resolve-tc 4]
+#[skip="9\.[0-3]$"] }}.
+#[skip="9\.[0-3]$"] End S.
+#[skip="9\.[0-3]$"] Elpi Query lp:{{
+#[skip="9\.[0-3]$"]   coq.arguments.elaboration {coq.locate "g"} [bidirectional 5, resolve-tc 5],
+#[skip="9\.[0-3]$"]   coq.arguments.elaboration {coq.locate "h"} []
+#[skip="9\.[0-3]$"] }}.
