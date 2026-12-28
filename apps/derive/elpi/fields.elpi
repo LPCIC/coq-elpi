@@ -21,7 +21,10 @@ std.stop-do! [P|PS] :- coq.say P, ((pi x\ stop x :- !, fail) ==> P), !, std.stop
 std.stop-do! [P|_] :- coq.say "STOP" P.
 
 func main inductive, string -> list (pred).
-main I Prefix AllCL :- std.do! [
+main T Prefix C :- derive.mutual.map-members T Prefix main1 C.
+
+func main1 inductive, string -> list (pred).
+main1 I Prefix AllCL :- std.do! [
   
   std.assert! (tag-for I Tag) "no tag for this inductive, run that derivation first",
 

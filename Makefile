@@ -32,7 +32,7 @@ all-tests: all-tests-no-plugins test-plugins
 
 test-core:
 	$(call dune,runtest) tests
-	$(call dune,build) tests
+	$(call dune,build) tests tests-async
 
 # Check for build reproducibility
 test-repro: test-core
@@ -50,6 +50,10 @@ test-repro: test-core
 test-apps:
 	$(call dune,build) $$(find apps -type d -name tests)
 .PHONY: test-apps
+
+derive-coverage:
+	python3 etc/derive_coverage.py
+.PHONY: derive-coverage
 
 test-plugins:
 	$(call dune,build) $$(find apps -type d -name tests-plugin)

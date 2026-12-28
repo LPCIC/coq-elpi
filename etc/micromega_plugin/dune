@@ -1,0 +1,23 @@
+(* -*- tuareg -*- *)
+
+(* Since rocq-prover/stdlib#251 Stdlib depends on micromega_plugin, so the
+   theories using Stdlib must list it (dune does not handle transitive
+   dependencies). The releases of Stdlib up to 9.2 come without it: this empty
+   theory stands for it when the real one is not installed.
+   We don't use enabled_if since dune 3.25 fails on a disabled theory. *)
+
+let installed =
+  Jbuild_plugin.V1.run_and_read_lines
+    "(ocamlfind query rocq-micromega-plugin 2>&1 || true)"
+  |> List.exists (fun l ->
+       Sys.file_exists (Filename.concat (String.trim l) "META"))
+
+let () =
+  Jbuild_plugin.V1.send
+    (if installed then ""
+     else
+       {|
+(rocq.theory
+ (name micromega_plugin)
+ (package rocq-elpi-tests-stdlib))
+|})

@@ -51,11 +51,11 @@ Elpi derive.eqbcorrect ord.
 Elpi derive.eqbcorrect ord2.
 Elpi derive.eqbcorrect val.
 Elpi derive.eqbcorrect alias.
-Fail Elpi derive.eqbcorrent mempty.
-Fail Elpi derive.eqbcorrent munit.
-Fail Elpi derive.eqbcorrent mpeano.
-Fail Elpi derive.eqbcorrent moption.
-Fail Elpi derive.eqbcorrent mtree.
+Elpi derive.eqbcorrect mempty.
+Elpi derive.eqbcorrect munit.
+Elpi derive.eqbcorrect mpeano.
+Elpi derive.eqbcorrect moption.
+Elpi derive.eqbcorrect mtree.
 
 
 End Coverage.
@@ -76,3 +76,87 @@ Redirect "tmp" Check val_eqb_refl : eqb_reflexive val_eqb.
 
 Redirect "tmp" Check alias_eqb_correct : eqb_correct alias_eqb.
 Redirect "tmp" Check alias_eqb_refl : eqb_reflexive alias_eqb.
+
+Module EqbCorrectStandaloneFirst.
+
+  Import test_derive_corelib.Mutual.Tree.
+
+  Elpi derive.eqType.ast tree.
+  Elpi derive.tag tree.
+  Elpi derive.fields tree.
+  Elpi derive.param1 tree.
+  Elpi derive.param1.functor is_tree.
+  Elpi derive.induction tree.
+  Elpi derive.param1.inhab is_tree.
+  Elpi derive.eqb tree.
+  Elpi derive.eqbcorrect tree.
+
+  Redirect "tmp" Check tree_eqb_correct : eqb_correct tree_eqb.
+  Redirect "tmp" Check tree_eqb_refl : eqb_reflexive tree_eqb.
+  Redirect "tmp" Check forest_eqb_correct : eqb_correct forest_eqb.
+  Redirect "tmp" Check forest_eqb_refl : eqb_reflexive forest_eqb.
+  Redirect "tmp" Elpi Query derive.eqbcorrect lp:{{
+    eqcorrect-for {{:gref tree}} _ _,
+    eqcorrect-for {{:gref forest}} _ _
+  }}.
+End EqbCorrectStandaloneFirst.
+
+Module EqbCorrectStandaloneSecond.
+
+  Import test_derive_corelib.Mutual.Tree.
+
+  Elpi derive.eqType.ast tree.
+  Elpi derive.tag tree.
+  Elpi derive.fields tree.
+  Elpi derive.param1 tree.
+  Elpi derive.param1.functor is_tree.
+  Elpi derive.induction tree.
+  Elpi derive.param1.inhab is_tree.
+  Elpi derive.eqb tree.
+  Elpi derive.eqbcorrect forest.
+
+  Redirect "tmp" Check tree_eqb_correct : eqb_correct tree_eqb.
+  Redirect "tmp" Check tree_eqb_refl : eqb_reflexive tree_eqb.
+  Redirect "tmp" Check forest_eqb_correct : eqb_correct forest_eqb.
+  Redirect "tmp" Check forest_eqb_refl : eqb_reflexive forest_eqb.
+End EqbCorrectStandaloneSecond.
+
+Module EqbCorrectParametrizedNested.
+
+  Import test_derive_corelib.Mutual.ParametrizedTree.
+
+  Elpi derive.eqType.ast ptree.
+  Elpi derive.tag ptree.
+  Elpi derive.fields ptree.
+  Elpi derive.param1 ptree.
+  Elpi derive.param1.functor is_ptree.
+  Elpi derive.induction ptree.
+  Elpi derive.param1.inhab is_ptree.
+  Elpi derive.eqb ptree.
+  Elpi derive.eqbcorrect ptree.
+
+  Redirect "tmp" Check ptree_eqb_correct : forall A eqA, eqb_correct eqA -> forall x, eqb_correct_on (ptree_eqb A eqA) x.
+  Redirect "tmp" Check ptree_eqb_refl : forall A eqA, eqb_reflexive eqA -> forall x, eqb_refl_on (ptree_eqb A eqA) x.
+  Redirect "tmp" Check pforest_eqb_correct : forall A eqA, eqb_correct eqA -> forall x, eqb_correct_on (pforest_eqb A eqA) x.
+  Redirect "tmp" Check pforest_eqb_refl : forall A eqA, eqb_reflexive eqA -> forall x, eqb_refl_on (pforest_eqb A eqA) x.
+  Redirect "tmp" Check ptree_eqb_correct_aux : forall A eqA x, is_ptree A (eqb_correct_on eqA) x -> eqb_correct_on (ptree_eqb A eqA) x.
+  Redirect "tmp" Check ptree_eqb_refl_aux : forall A eqA x, is_ptree A (eqb_refl_on eqA) x -> eqb_refl_on (ptree_eqb A eqA) x.
+  Redirect "tmp" Check pforest_eqb_correct_aux : forall A eqA x, is_pforest A (eqb_correct_on eqA) x -> eqb_correct_on (pforest_eqb A eqA) x.
+  Redirect "tmp" Check pforest_eqb_refl_aux : forall A eqA x, is_pforest A (eqb_refl_on eqA) x -> eqb_refl_on (pforest_eqb A eqA) x.
+
+  (* the _aux lemmas are used for the parametrized mutual inductives nested here *)
+  Inductive wrap := W (t : ptree peano) (f : pforest peano).
+
+  Elpi derive.eqType.ast wrap.
+  Elpi derive.tag wrap.
+  Elpi derive.fields wrap.
+  Elpi derive.param1 wrap.
+  Elpi derive.param1.functor is_wrap.
+  Elpi derive.induction wrap.
+  Elpi derive.param1.inhab is_wrap.
+  Elpi derive.eqb wrap.
+  Elpi derive.eqbcorrect wrap.
+
+  Redirect "tmp" Check wrap_eqb_correct : eqb_correct wrap_eqb.
+  Redirect "tmp" Check wrap_eqb_refl : eqb_reflexive wrap_eqb.
+End EqbCorrectParametrizedNested.

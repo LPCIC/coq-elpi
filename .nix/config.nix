@@ -54,6 +54,7 @@ let
     interval.job = false;
     QuickChick.job = false;
     vcfloat.job = false;
+    VSTlib.job = false;
 
     autosubst.job = false;
 

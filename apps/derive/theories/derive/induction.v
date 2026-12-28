@@ -8,6 +8,7 @@ From elpi.apps.derive.elpi Extra Dependency "induction.elpi" as induction.
 From elpi.apps.derive.elpi Extra Dependency "induction.db.elpi" as inductiondb.
 From elpi.apps.derive.elpi Extra Dependency "param1.db.elpi" as param1db.
 From elpi.apps.derive.elpi Extra Dependency "param1_functor.db.elpi" as param1_functordb.
+From elpi.apps.derive.elpi Extra Dependency "param1_functor.elpi" as param1_functor.
 
 From elpi Require Import elpi.
 From elpi.apps Require Import derive derive.param1 derive.param1_functor.
@@ -19,6 +20,7 @@ Elpi Command derive.induction.
 Elpi Accumulate File param1.
 Elpi Accumulate Db derive.param1.db.
 Elpi Accumulate Db derive.param1.functor.db.
+Elpi Accumulate File param1_functor.
 Elpi Accumulate Db derive.induction.db.
 Elpi Accumulate File induction.
 Elpi Accumulate lp:{{

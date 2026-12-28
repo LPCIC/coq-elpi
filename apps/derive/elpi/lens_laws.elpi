@@ -95,6 +95,10 @@ law4-bo.aux _ _ _ _ {{ fun x y => lib:@elpi.erefl _ _ }}.
 
 func main inductive, string -> list (pred).
 main I Prefix [lens-laws-done I] :- std.do! [
+  % without lenses there are no laws, but derive.lens failed or was not run
+  if (lens-db I _ _) true
+    (stop {calc ("derive.lens_laws: no lens for " ^ {coq.gref->id (indt I)} ^
+       ", derive.lens failed or was not run")}),
   std.findall (lens-db I F_ L_) Lenses,
   std.forall Lenses (declare-law1 Prefix),
   std.forall Lenses (declare-law2 Prefix),

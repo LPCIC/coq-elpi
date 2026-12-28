@@ -3325,7 +3325,10 @@ let tclSOLUTION2EVD ~eta_contract_solution sigma0 solution gls =
 
     let future_goals, sigma = Evd.pop_future_goals sigma in
     let future_goals = Evd.FutureGoals.map_filter (Proofview.Unsafe.advance sigma) future_goals in
-    let future_goals = Evd.FutureGoals.filter (fun ev -> not @@ List.mem ev (Evd.shelf sigma) && not @@ List.mem ev shelved_goals) future_goals in
+    (* The evars Rocq creates while the tactic runs are future goals, also the
+       ones that are declared or shelved: here we only want the other ones *)
+    let already_handled = Evar.Set.of_list (Evd.shelf sigma @ shelved_goals @ declared_goals) in
+    let future_goals = Evd.FutureGoals.filter (fun ev -> not @@ Evar.Set.mem ev already_handled) future_goals in
     let goals = Evd.FutureGoals.comb future_goals @ declared_goals in
     let sigma = Proofview.Unsafe.mark_as_goals sigma goals in
     let comb = CList.map (fun x -> Proofview.with_empty_state x) goals in

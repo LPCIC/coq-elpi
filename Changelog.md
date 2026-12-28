@@ -1,6 +1,21 @@
 # Unreleased
 
 ### Tactics:
+- Fix `refine.typecheck` and `refine.no_check` duplicating the new goals, which
+  broke `elpi tac; [ tac1 | tac2 ]`
+
+### API:
+- New `coq.arguments.elaboration` and `coq.arguments.set-elaboration` to read
+  and write the `&` (bidirectionality hint) and `?` (typeclass trigger)
+  modifiers of `Arguments` as an ordered list of `elaboration_directive`,
+  see https://github.com/rocq-prover/rocq/pull/23000
+  (on Rocq < 9.4 only `&` is read, and setting is a no-op)
+
+# [3.8.0] 18/12/2026
+
+Requires Elpi 4.1.0 and Rocq 9.0, 9.1, 9.2 and 9.3.
+
+### Tactics:
 - Remove the `elpi query` tactic
 
 ### HOAS:
@@ -16,6 +31,10 @@
 - The error messages of `coq.typecheck`, `coq.elaborate-skeleton` and similar
   APIs start with the location of the error, when Rocq gives one, in the format
   `File "...", line ..., column ..., characters ...-...:`
+- A space after `lp:` in a quotation, as in `{{ lp: _ }}`, is reported with a
+  dedicated error message (Rocq 9.2 and later; before, Rocq ignores `lp:`)
+- The errors of the lexer of Rocq in a quotation inside an `.elpi` file are
+  located
 
 ### API:
 - New `coq.diagnostic->loc` to extract the location from the header of an
@@ -29,18 +48,28 @@
 - Breaking change: `coq.error`, `coq.warn` and `coq.warning` no longer take
   the location of the message from their first argument, use
   `@located! (some Loc) ==> coq.error ...` instead
-- New `coq.arguments.elaboration` and `coq.arguments.set-elaboration` to read
-  and write the `&` (bidirectionality hint) and `?` (typeclass trigger)
-  modifiers of `Arguments` as an ordered list of `elaboration_directive`,
-  see https://github.com/rocq-prover/rocq/pull/23000
-  (on Rocq < 9.4 only `&` is read, and setting is a no-op)
+- Fix `coq.build-mindt-decl` failing with an Elpi anomaly when the block has
+  parameters
+
+### Performance:
+- Compiled libraries refer to the Elpi code they inherit from other libraries
+  instead of containing a copy of it. This makes `.vo` files smaller and
+  `Require` faster when many libraries declare commands or tactics
 
 ### APPS:
+- Mutual inductives supported by derive in more derivations: param1_congr,
+  param1_inhab, param1_trivial, induction, fields, eqb, eqbcorrect, eqbOK,
+  bcongr, param2. The limitations are listed in the Coverage section of
+  `apps/derive/README.md`
 - derive.param1: the translation of a coinductive type is coinductive (it was
   inductive), and derive.param1_functor rejects it
 - derive.param2: the relations on types in `Set` live in `Type`, so that the
   translation of nested types (as `Inductive t := K (l : list t)`) is well
   typed
+- derive.param2: translation of the primitive types of integers, floats and
+  strings
+- derive.lens_laws: fail on a type without lenses, instead of succeeding
+  without declaring anything
 
 # [3.7.0] 22/11/2026
 

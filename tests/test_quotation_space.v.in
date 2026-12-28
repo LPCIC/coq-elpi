@@ -1,0 +1,11 @@
+From elpi Require Import elpi.
+
+(* A space after lp: is an error. Before Rocq 9.2 its lexer drops "lp:", and
+   the quotation is accepted with a different meaning. *)
+
+Elpi Command quotation_space.
+Elpi Accumulate lp:{{
+  pred f -> term.
+  f {{ fun x : nat => lp:_ }}.
+}}.
+#[skip="9\.[01]"] Fail Elpi Accumulate lp:{{ f {{ fun x : nat => lp: _ }}. }}.

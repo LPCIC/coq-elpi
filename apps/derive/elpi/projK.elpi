@@ -153,10 +153,7 @@ main1 GR Prefix Clauses :- do! [
 ].
 
 func main inductive, string -> list (pred).
-main T Prefix C :- coq.mutual? T, !,
-  coq.mutual.members T TS,
-  std.map TS (t\c\ sigma p n\ derive.mutual.selected-prefix T Prefix t p, n is p ^ "proj", main1 t n c) CS,
-  std.flatten CS C.
-main T Prefix C :- N is Prefix ^ "proj", main1 T N C.
+main T Prefix C :-
+  derive.mutual.map-members T Prefix (t\p\c\ sigma N\ N is p ^ "proj", main1 t N c) C.
 
 }
