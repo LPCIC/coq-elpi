@@ -474,3 +474,29 @@ Goal forall m : nat, True.
 intro m.
 elpi collect_simple.
 Abort.
+
+(* the new goals are not duplicated, issue #1174 *)
+Elpi Tactic refine_elaborate.
+Elpi Accumulate lp:{{
+solve (goal _ _ _ _ [trm T] as G) GL :- refine.elaborate T G GL.
+}}.
+Elpi Tactic refine_typecheck.
+Elpi Accumulate lp:{{
+solve (goal _ _ _ _ [trm T] as G) GL :- refine.typecheck T G GL.
+}}.
+Elpi Tactic refine_no_check.
+Elpi Accumulate lp:{{
+solve (goal _ _ _ _ [trm T] as G) GL :- refine.no_check T G GL.
+}}.
+Elpi Tactic refine_typecheck_rev.
+Elpi Accumulate lp:{{
+solve (goal _ _ _ _ [trm T] as G) GR :- refine.typecheck T G GL, std.rev GL GR.
+}}.
+
+Lemma two_goals (P Q : Prop) (p : P) (q : Q) : P /\ Q.
+Proof.
+  assert_succeeds (elpi refine_elaborate (conj _ _); [ exact p | exact q ]).
+  assert_succeeds (elpi refine_no_check (@conj P Q _ _); [ exact p | exact q ]).
+  assert_succeeds (elpi refine_typecheck_rev (conj _ _); [ exact q | exact p ]).
+  elpi refine_typecheck (conj _ _); [ exact p | exact q ].
+Qed.
