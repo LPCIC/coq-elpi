@@ -1,3 +1,9 @@
+# Unreleased
+
+### Tactics:
+- Fix `refine.typecheck` and `refine.no_check` duplicating the new goals, which
+  broke `elpi tac; [ tac1 | tac2 ]`
+
 # [3.8.0] 18/12/2026
 
 Requires Elpi 4.1.0 and Rocq 9.0, 9.1, 9.2 and 9.3.
