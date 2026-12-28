@@ -4,6 +4,13 @@
 - Fix `refine.typecheck` and `refine.no_check` duplicating the new goals, which
   broke `elpi tac; [ tac1 | tac2 ]`
 
+### API:
+- New `coq.arguments.elaboration` and `coq.arguments.set-elaboration` to read
+  and write the `&` (bidirectionality hint) and `?` (typeclass trigger)
+  modifiers of `Arguments` as an ordered list of `elaboration_directive`,
+  see https://github.com/rocq-prover/rocq/pull/23000
+  (on Rocq < 9.4 only `&` is read, and setting is a no-op)
+
 # [3.8.0] 18/12/2026
 
 Requires Elpi 4.1.0 and Rocq 9.0, 9.1, 9.2 and 9.3.

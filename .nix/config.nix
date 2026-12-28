@@ -66,7 +66,7 @@ in
 {
   format = "1.0.0";
   attribute = "rocq-elpi";
-  default-bundle = "rocq-9.2";
+  default-bundle = "rocq-tc-bidir";
   bundles = {
 
     "rocq-9.0".rocqPackages = common-bundles // {
@@ -152,6 +152,15 @@ in
     "rocq-master".rocqPackages = common-bundles // {
       rocq-core.override.version = "master";
       coq.override.version = "master";
+      micromega-plugin.override.version = "master";
+      micromega-plugin.job = false;
+      stdlib.override.version = "master";
+      bignums.override.version = "master";
+      jasmin.job = false;
+    };
+    "rocq-tc-bidir".rocqPackages = common-bundles // {
+      rocq-core.override.version = "#23000";
+      coq.override.version = "#23000";
       micromega-plugin.override.version = "master";
       micromega-plugin.job = false;
       stdlib.override.version = "master";
